@@ -1,0 +1,25 @@
+# Dependencies & build outputs
+node_modules/
+dist/
+
+# Generated test outputs & reproducible test fixtures
+test-artifacts/
+test-samples/
+
+# Tutorial intermediate HTML preview
+tutorials/_notes_preview.html
+
+# Original handoff archive (already unpacked in docs/ and root)
+PhotoMagic-v0.1-handoff.zip
+
+# Personal photos & local secrets (never commit private media)
+local-photos/
+private-samples/
+.env
+.env.local
+.env.*.local
+
+# OS & logs
+debug.log
+.DS_Store
+Thumbs.db
