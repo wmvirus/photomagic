@@ -8,7 +8,17 @@ import {
   type CSSProperties,
 } from 'react';
 import type { EditRecipe, SourcePhoto } from '../types/photo';
-import { M2_FILTERS } from '../core/filters';
+import {
+  BUILTIN_FILTERS,
+  FILTER_GROUPS,
+  ORIGINAL_FILTER,
+  QUICK_FEATURED_IDS,
+  getFilterDefinition,
+  hasFilterDefinition,
+  type FilterDefinition,
+  type FilterGroup,
+} from '../core/filters';
+import type { UserFilterPreset } from '../core/userStyles';
 import {
   FRAME_MAX_PCT,
   FRAME_MIN_PCT,
@@ -23,9 +33,15 @@ import {
 } from '../core/geometry';
 import { renderRecipeToCanvas } from '../core/pipeline';
 import {
+  BookmarkIcon,
+  CheckIcon,
+  EditIcon,
   FlipOrientationIcon,
+  GridAllIcon,
   RotateCcwIcon,
   RotateCwIcon,
+  StarIcon,
+  TrashIcon,
 } from './Icons';
 
 /* ========================= Shared Morandi Slider ========================= */
@@ -191,6 +207,7 @@ const LiveThumbCanvas = memo(function LiveThumbCanvas({
       version: 1,
       rotate90,
       straightenDeg,
+      straightenSource: 'none',
       autoExposureEv,
       crop: {
         left: cropLeft,
@@ -240,26 +257,403 @@ const LiveThumbCanvas = memo(function LiveThumbCanvas({
   );
 });
 
-/* ========================= 1. Filter Panel ========================= */
+/* ========================= 1. Filter Panel & M4-A Library ========================= */
+
+type FilterLibraryTab =
+  | 'all'
+  | Exclude<FilterGroup, 'original'>
+  | 'favorites'
+  | 'my-filters';
 
 interface FilterPanelProps {
   photo: SourcePhoto;
   recipe: EditRecipe;
+  isLibraryOpen: boolean;
+  favorites: readonly string[];
+  personalFilters: readonly UserFilterPreset[];
+  onToggleLibrary: (open: boolean) => void;
   onSelectFilter: (filterId: string) => void;
+  onToggleFavorite: (filterId: string) => void;
+  onApplyPersonalFilter: (preset: UserFilterPreset) => void;
+  onOpenSavePreset: () => void;
+  onRenamePersonalFilter: (preset: UserFilterPreset) => void;
+  onDeletePersonalFilter: (preset: UserFilterPreset) => void;
   onIntensityDragStart: () => void;
   onIntensityChange: (intensity: number) => void;
   onIntensityDragEnd: () => void;
 }
 
+function summarizePresetAdjustments(preset: UserFilterPreset): string {
+  const baseName = hasFilterDefinition(preset.filterId)
+    ? getFilterDefinition(preset.filterId).name
+    : `缺失(${preset.filterId})`;
+  const parts: string[] = [
+    preset.filterId === 'original'
+      ? '原色'
+      : `${baseName} ${preset.filterIntensity}%`,
+  ];
+  if (preset.adjustments.brightness !== 0) {
+    parts.push(
+      `亮度 ${preset.adjustments.brightness > 0 ? '+' : ''}${preset.adjustments.brightness}`,
+    );
+  }
+  if (preset.adjustments.temperature !== 0) {
+    parts.push(
+      `色温 ${preset.adjustments.temperature > 0 ? '+' : ''}${preset.adjustments.temperature}`,
+    );
+  }
+  if (preset.adjustments.vibrance !== 0) {
+    parts.push(
+      `鲜艳 ${preset.adjustments.vibrance > 0 ? '+' : ''}${preset.adjustments.vibrance}`,
+    );
+  }
+  return parts.join(' · ');
+}
+
 export function FilterPanel({
   photo,
   recipe,
+  isLibraryOpen,
+  favorites,
+  personalFilters,
+  onToggleLibrary,
   onSelectFilter,
+  onToggleFavorite,
+  onApplyPersonalFilter,
+  onOpenSavePreset,
+  onRenamePersonalFilter,
+  onDeletePersonalFilter,
   onIntensityDragStart,
   onIntensityChange,
   onIntensityDragEnd,
 }: FilterPanelProps) {
+  const [activeTab, setActiveTab] = useState<FilterLibraryTab>('all');
   const isOriginal = recipe.filterId === 'original';
+
+  const favoriteSet = useMemo(() => new Set(favorites), [favorites]);
+
+  // Compact strip shows Original + 3 featured filters (always surfacing active filter if outside default 3)
+  const compactFilters = useMemo<FilterDefinition[]>(() => {
+    const featured = QUICK_FEATURED_IDS.map((id) => getFilterDefinition(id));
+    if (
+      recipe.filterId !== 'original' &&
+      !featured.some((f) => f.id === recipe.filterId) &&
+      hasFilterDefinition(recipe.filterId)
+    ) {
+      featured[2] = getFilterDefinition(recipe.filterId);
+    }
+    return [ORIGINAL_FILTER, ...featured];
+  }, [recipe.filterId]);
+
+  const visibleLibraryFilters = useMemo<readonly FilterDefinition[]>(() => {
+    if (activeTab === 'all') return BUILTIN_FILTERS;
+    if (activeTab === 'favorites') {
+      return BUILTIN_FILTERS.filter((f) => favoriteSet.has(f.id));
+    }
+    if (activeTab === 'my-filters') return [];
+    return BUILTIN_FILTERS.filter((f) => f.group === activeTab);
+  }, [activeTab, favoriteSet]);
+
+  if (isLibraryOpen) {
+    return (
+      <section
+        className="pm-tool-panel pm-filter-library"
+        aria-label="全部滤镜库"
+        data-testid="panel-filter-library"
+      >
+        <div className="pm-library-header">
+          <div className="pm-library-header-left">
+            <button
+              type="button"
+              role="radio"
+              aria-checked={isOriginal}
+              className={`pm-library-original-chip${isOriginal ? ' pm-library-original-chip--active' : ''}`}
+              onClick={() => onSelectFilter('original')}
+              data-testid="library-original-btn"
+            >
+              <span>{ORIGINAL_FILTER.name}</span>
+              {isOriginal && <CheckIcon className="pm-library-chip-check" />}
+            </button>
+          </div>
+          <button
+            type="button"
+            className="pm-library-close-btn"
+            onClick={() => onToggleLibrary(false)}
+            data-testid="btn-close-filter-library"
+          >
+            收起滤镜
+          </button>
+        </div>
+
+        <div
+          className="pm-library-tabs"
+          role="tablist"
+          aria-label="滤镜分组"
+          data-testid="filter-library-tabs"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'all'}
+            className={`pm-library-tab${activeTab === 'all' ? ' pm-library-tab--active' : ''}`}
+            onClick={() => setActiveTab('all')}
+            data-testid="filter-tab-all"
+          >
+            全部 ({BUILTIN_FILTERS.length})
+          </button>
+          {FILTER_GROUPS.map((grp) => (
+            <button
+              key={grp.id}
+              type="button"
+              role="tab"
+              aria-selected={activeTab === grp.id}
+              className={`pm-library-tab${activeTab === grp.id ? ' pm-library-tab--active' : ''}`}
+              onClick={() => setActiveTab(grp.id)}
+              data-testid={`filter-tab-${grp.id}`}
+            >
+              {grp.name}
+            </button>
+          ))}
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'favorites'}
+            className={`pm-library-tab${activeTab === 'favorites' ? ' pm-library-tab--active' : ''}`}
+            onClick={() => setActiveTab('favorites')}
+            data-testid="filter-tab-favorites"
+          >
+            收藏{favorites.length > 0 ? ` (${favorites.length})` : ''}
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === 'my-filters'}
+            className={`pm-library-tab${activeTab === 'my-filters' ? ' pm-library-tab--active' : ''}`}
+            onClick={() => setActiveTab('my-filters')}
+            data-testid="filter-tab-my-filters"
+          >
+            我的滤镜
+            {personalFilters.length > 0 ? ` (${personalFilters.length})` : ''}
+          </button>
+        </div>
+
+        {activeTab === 'my-filters' ? (
+          <div className="pm-my-filters-body" data-testid="my-filters-panel">
+            <div className="pm-my-filters-toolbar">
+              <span className="pm-my-filters-hint">
+                应用将替换当前滤镜、强度与三项微调，保留构图、自动修正与边框。
+              </span>
+              <button
+                type="button"
+                className="pm-mini-tool-btn pm-mini-tool-btn--active"
+                onClick={onOpenSavePreset}
+                data-testid="btn-save-preset-from-library"
+              >
+                <BookmarkIcon width={14} height={14} />
+                <span>保存当前</span>
+              </button>
+            </div>
+
+            {personalFilters.length === 0 ? (
+              <div
+                className="pm-library-empty"
+                data-testid="my-filters-empty"
+              >
+                还没有个人滤镜。调好滤镜与微调后，点击「保存当前」即可存入本机反复使用。
+              </div>
+            ) : (
+              <div className="pm-my-filters-list">
+                {personalFilters.map((preset) => {
+                  const missingBase = !hasFilterDefinition(preset.filterId);
+                  const previewFilterId = missingBase
+                    ? 'original'
+                    : preset.filterId;
+                  const previewIntensity = missingBase
+                    ? 0
+                    : preset.filterIntensity;
+                  const isMatchingCurrent =
+                    recipe.filterId === previewFilterId &&
+                    (previewFilterId === 'original' ||
+                      recipe.filterIntensity === previewIntensity) &&
+                    recipe.adjustments.brightness ===
+                      preset.adjustments.brightness &&
+                    recipe.adjustments.temperature ===
+                      preset.adjustments.temperature &&
+                    recipe.adjustments.vibrance ===
+                      preset.adjustments.vibrance;
+
+                  return (
+                    <div
+                      key={preset.id}
+                      className={`pm-preset-row${isMatchingCurrent ? ' pm-preset-row--active' : ''}`}
+                      data-testid={`personal-filter-card-${preset.id}`}
+                    >
+                      <button
+                        type="button"
+                        className="pm-preset-apply-btn"
+                        onClick={() => onApplyPersonalFilter(preset)}
+                        data-testid={`preset-apply-${preset.id}`}
+                      >
+                        <div className="pm-preset-thumb">
+                          <LiveThumbCanvas
+                            photo={photo}
+                            rotate90={recipe.rotate90}
+                            straightenDeg={recipe.straightenDeg}
+                            autoExposureEv={recipe.autoExposureEv}
+                            cropLeft={recipe.crop.left}
+                            cropTop={recipe.crop.top}
+                            cropWidth={recipe.crop.width}
+                            cropHeight={recipe.crop.height}
+                            brightness={preset.adjustments.brightness}
+                            temperature={preset.adjustments.temperature}
+                            vibrance={preset.adjustments.vibrance}
+                            filterId={previewFilterId}
+                            filterVersion={preset.filterVersion}
+                            filterIntensity={previewIntensity}
+                            className="pm-preset-thumb-canvas"
+                          />
+                        </div>
+                        <div className="pm-preset-meta">
+                          <div
+                            className="pm-preset-name"
+                            data-testid={`personal-filter-name-${preset.id}`}
+                          >
+                            {preset.name}
+                          </div>
+                          <div className="pm-preset-summary">
+                            {summarizePresetAdjustments(preset)}
+                          </div>
+                          {missingBase && (
+                            <div className="pm-preset-warn">
+                              基础滤镜已缺失，应用将回退原色并保留三项微调
+                            </div>
+                          )}
+                        </div>
+                      </button>
+
+                      <div className="pm-preset-actions">
+                        <button
+                          type="button"
+                          className="pm-preset-icon-btn"
+                          aria-label={`重命名 ${preset.name}`}
+                          title="重命名"
+                          onClick={() => onRenamePersonalFilter(preset)}
+                          data-testid={`preset-rename-${preset.id}`}
+                        >
+                          <EditIcon />
+                        </button>
+                        <button
+                          type="button"
+                          className="pm-preset-icon-btn pm-preset-icon-btn--danger"
+                          aria-label={`删除 ${preset.name}`}
+                          title="删除"
+                          onClick={() => onDeletePersonalFilter(preset)}
+                          data-testid={`preset-delete-${preset.id}`}
+                        >
+                          <TrashIcon />
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        ) : visibleLibraryFilters.length === 0 ? (
+          <div className="pm-library-empty" data-testid="favorites-empty">
+            暂无收藏滤镜，点击任一滤镜右上角的星标即可收藏到此处。
+          </div>
+        ) : (
+          <div
+            className={`pm-library-grid${activeTab === 'all' ? ' pm-library-grid--4col' : ' pm-library-grid--3col'}`}
+            role="radiogroup"
+            aria-label="内置滤镜列表"
+            data-testid="filter-library-grid"
+          >
+            {visibleLibraryFilters.map((filter) => {
+              const isActive = recipe.filterId === filter.id;
+              const isFav = favoriteSet.has(filter.id);
+              const previewIntensity = isActive
+                ? recipe.filterIntensity
+                : filter.defaultIntensity;
+              return (
+                <div
+                  key={filter.id}
+                  className={`pm-lib-card-wrap${isActive ? ' pm-lib-card-wrap--active' : ''}`}
+                  data-filter-group={filter.group}
+                >
+                  <button
+                    type="button"
+                    role="radio"
+                    aria-checked={isActive}
+                    className="pm-lib-card-btn"
+                    onClick={() => onSelectFilter(filter.id)}
+                    data-testid={`library-filter-${filter.id}`}
+                  >
+                    <div className="pm-lib-thumb-box">
+                      <LiveThumbCanvas
+                        photo={photo}
+                        rotate90={recipe.rotate90}
+                        straightenDeg={recipe.straightenDeg}
+                        autoExposureEv={recipe.autoExposureEv}
+                        cropLeft={recipe.crop.left}
+                        cropTop={recipe.crop.top}
+                        cropWidth={recipe.crop.width}
+                        cropHeight={recipe.crop.height}
+                        brightness={recipe.adjustments.brightness}
+                        temperature={recipe.adjustments.temperature}
+                        vibrance={recipe.adjustments.vibrance}
+                        filterId={filter.id}
+                        filterVersion={filter.version}
+                        filterIntensity={previewIntensity}
+                        className="pm-lib-thumb-canvas"
+                      />
+                      {isActive && (
+                        <span className="pm-lib-check-badge" aria-hidden="true">
+                          <CheckIcon />
+                        </span>
+                      )}
+                    </div>
+                    <span className="pm-lib-filter-name">{filter.name}</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`pm-lib-fav-btn${isFav ? ' pm-lib-fav-btn--active' : ''}`}
+                    aria-pressed={isFav}
+                    aria-label={isFav ? `取消收藏 ${filter.name}` : `收藏 ${filter.name}`}
+                    title={isFav ? '取消收藏' : '收藏'}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleFavorite(filter.id);
+                    }}
+                    data-testid={`fav-toggle-${filter.id}`}
+                  >
+                    <StarIcon filled={isFav} width={13} height={13} />
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+
+        <SliderRow
+          id="pm-filter-intensity"
+          label="强度"
+          min={0}
+          max={100}
+          step={1}
+          value={isOriginal ? 0 : recipe.filterIntensity}
+          valueText={`${isOriginal ? 0 : recipe.filterIntensity}%`}
+          disabled={isOriginal}
+          onDragStart={onIntensityDragStart}
+          onChange={onIntensityChange}
+          onDragEnd={onIntensityDragEnd}
+          testId="slider-filter-intensity"
+          valueTestId="value-filter-intensity"
+        />
+      </section>
+    );
+  }
 
   return (
     <section
@@ -267,8 +661,8 @@ export function FilterPanel({
       aria-label="滤镜选择与强度"
       data-testid="panel-filter"
     >
-      <div className="pm-filter-strip" role="radiogroup" aria-label="滤镜效果">
-        {M2_FILTERS.map((filter) => {
+      <div className="pm-filter-strip pm-filter-strip--5" role="radiogroup" aria-label="滤镜效果">
+        {compactFilters.map((filter) => {
           const isActive = recipe.filterId === filter.id;
           // Audit fix: unselected thumbnail intensity ALWAYS equals defaultIntensity applied on click
           const previewIntensity =
@@ -309,6 +703,19 @@ export function FilterPanel({
             </button>
           );
         })}
+
+        <button
+          type="button"
+          className="pm-filter-card pm-filter-card--all"
+          onClick={() => onToggleLibrary(true)}
+          aria-label="展开全部 12 款滤镜与我的滤镜"
+          data-testid="filter-card-all"
+        >
+          <div className="pm-filter-thumb-box pm-filter-thumb-box--all">
+            <GridAllIcon />
+          </div>
+          <span className="pm-filter-name">全部</span>
+        </button>
       </div>
 
       <SliderRow
@@ -341,6 +748,7 @@ interface AdjustPanelProps {
   ) => void;
   onDragEnd: () => void;
   onResetAdjustment: (key: 'brightness' | 'temperature' | 'vibrance') => void;
+  onOpenSavePreset?: () => void;
 }
 
 function formatSigned(val: number): string {
@@ -354,6 +762,7 @@ export function AdjustPanel({
   onChangeAdjustment,
   onDragEnd,
   onResetAdjustment,
+  onOpenSavePreset,
 }: AdjustPanelProps) {
   const { brightness, temperature, vibrance } = recipe.adjustments;
 
@@ -417,6 +826,20 @@ export function AdjustPanel({
         testId="slider-vibrance"
         valueTestId="value-vibrance"
       />
+
+      {onOpenSavePreset && (
+        <div className="pm-adjust-footer">
+          <button
+            type="button"
+            className="pm-save-preset-btn"
+            onClick={onOpenSavePreset}
+            data-testid="btn-open-save-preset"
+          >
+            <BookmarkIcon width={15} height={15} />
+            <span>保存为我的滤镜</span>
+          </button>
+        </div>
+      )}
     </section>
   );
 }

@@ -22,6 +22,7 @@ export function recipesEqual(a: EditRecipe, b: EditRecipe): boolean {
     a.version === b.version &&
     a.rotate90 === b.rotate90 &&
     Math.abs(a.straightenDeg - b.straightenDeg) < 1e-4 &&
+    a.straightenSource === b.straightenSource &&
     Math.abs(a.autoExposureEv - b.autoExposureEv) < 1e-4 &&
     Math.abs(a.crop.left - b.crop.left) < 1e-5 &&
     Math.abs(a.crop.top - b.crop.top) < 1e-5 &&

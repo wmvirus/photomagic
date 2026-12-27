@@ -1,0 +1,171 @@
+{
+  "browser": "160.0.8195.45",
+  "rows": {
+    "bench_night_30.jpg": {
+      "summary": "基础修正：保留原图",
+      "dims": "1200 × 900",
+      "undo": false,
+      "canvas": [
+        1200,
+        900,
+        26.17
+      ]
+    },
+    "bench_night_40.jpg": {
+      "summary": "基础修正：保留原图",
+      "dims": "1200 × 900",
+      "undo": false,
+      "canvas": [
+        1200,
+        900,
+        35.97
+      ]
+    },
+    "bench_night_50.jpg": {
+      "summary": "提亮 +0.5 EV",
+      "dims": "1200 × 900",
+      "undo": false,
+      "canvas": [
+        1200,
+        900,
+        70.55
+      ]
+    },
+    "bench_night_60.jpg": {
+      "summary": "提亮 +0.5 EV",
+      "dims": "1200 × 900",
+      "undo": false,
+      "canvas": [
+        1200,
+        900,
+        81.69
+      ]
+    },
+    "bench_night_70.jpg": {
+      "summary": "提亮 +0.4 EV",
+      "dims": "1200 × 900",
+      "undo": false,
+      "canvas": [
+        1200,
+        900,
+        86.67
+      ]
+    },
+    "bench_night_85.jpg": {
+      "summary": "提亮 +0.3 EV",
+      "dims": "1200 × 900",
+      "undo": false,
+      "canvas": [
+        1200,
+        900,
+        95.93
+      ]
+    },
+    "bench_street_-2_135.jpg": {
+      "summary": "摆正 +2.1° · 提亮 +0.3 EV",
+      "dims": "1144 × 858",
+      "undo": false,
+      "canvas": [
+        1144,
+        858,
+        144.03
+      ]
+    },
+    "bench_street_-2_220.jpg": {
+      "summary": "摆正 +2.1° · 提亮 +0.3 EV",
+      "dims": "1144 × 858",
+      "undo": false,
+      "canvas": [
+        1144,
+        858,
+        143.49
+      ]
+    },
+    "bench_street_-2_340.jpg": {
+      "summary": "提亮 +0.3 EV",
+      "dims": "1200 × 900",
+      "undo": false,
+      "canvas": [
+        1200,
+        900,
+        143.04
+      ]
+    },
+    "bench_street_1_135.jpg": {
+      "summary": "摆正 -1.2° · 提亮 +0.3 EV",
+      "dims": "1167 × 875",
+      "undo": false,
+      "canvas": [
+        1167,
+        875,
+        144.07
+      ]
+    },
+    "bench_street_1_220.jpg": {
+      "summary": "摆正 -1.2° · 提亮 +0.3 EV",
+      "dims": "1167 × 875",
+      "undo": false,
+      "canvas": [
+        1167,
+        875,
+        143.53
+      ]
+    },
+    "bench_street_1_340.jpg": {
+      "summary": "摆正 -1.2° · 提亮 +0.3 EV",
+      "dims": "1167 × 875",
+      "undo": false,
+      "canvas": [
+        1167,
+        875,
+        142.77
+      ]
+    },
+    "bench_street_2_135.jpg": {
+      "summary": "摆正 -2.0° · 提亮 +0.3 EV",
+      "dims": "1147 × 860",
+      "undo": false,
+      "canvas": [
+        1147,
+        860,
+        144.05
+      ]
+    },
+    "bench_street_2_220.jpg": {
+      "summary": "摆正 -2.0° · 提亮 +0.3 EV",
+      "dims": "1147 × 860",
+      "undo": false,
+      "canvas": [
+        1147,
+        860,
+        143.49
+      ]
+    },
+    "bench_street_2_340.jpg": {
+      "summary": "提亮 +0.3 EV",
+      "dims": "1200 × 900",
+      "undo": false,
+      "canvas": [
+        1200,
+        900,
+        143.02
+      ]
+    }
+  },
+  "saved-guard-after-denial": {
+    "first": "已生成副本并交由浏览器下载",
+    "retry": "已生成副本并交由浏览器下载",
+    "returned": {
+      "summary": "基础修正：保留原图",
+      "dims": "1600 × 1200",
+      "undo": true,
+      "canvas": [
+        1600,
+        1200,
+        219.11
+      ]
+    },
+    "intensity": "100%",
+    "guard": true
+  }
+}

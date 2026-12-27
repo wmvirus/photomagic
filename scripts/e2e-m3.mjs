@@ -5,12 +5,25 @@ import { chromium } from 'playwright-core';
 
 const ROOT = resolve(import.meta.dirname, '..');
 const SAMPLES = resolve(ROOT, 'test-samples');
+const AUDIT_SAMPLES = resolve(SAMPLES, 'audit-32');
+const AUDIT_ZIP = resolve(ROOT, 'docs/reviews/assets/m3-audit-01/controlled-samples.zip');
 const ARTIFACTS = resolve(ROOT, 'test-artifacts');
 const EXPORTS = resolve(ARTIFACTS, 'm3-exports');
 const SHOTS = resolve(ARTIFACTS, 'm3-screenshots');
 
 mkdirSync(EXPORTS, { recursive: true });
 mkdirSync(SHOTS, { recursive: true });
+
+// Ensure the 32 independent audit samples are extracted for browser E2E regression
+if (!existsSync(resolve(AUDIT_SAMPLES, 'qa_dim.jpg')) && existsSync(AUDIT_ZIP)) {
+  mkdirSync(AUDIT_SAMPLES, { recursive: true });
+  execFileSync('python', [
+    '-c',
+    'import sys, zipfile; zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])',
+    AUDIT_ZIP,
+    AUDIT_SAMPLES,
+  ]);
+}
 
 const CHROME_CANDIDATES = [
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
@@ -48,14 +61,14 @@ async function waitForServer(url, timeoutMs = 15000) {
   throw new Error(`Preview server at ${url} did not start in time`);
 }
 
-async function loadPhotoWaitReady(page, sampleName) {
+async function loadPhotoWaitReady(page, samplePathOrName) {
+  const fullPath = existsSync(samplePathOrName)
+    ? samplePathOrName
+    : resolve(SAMPLES, samplePathOrName);
   const prevId = (await page.locator('[data-testid="photo-canvas"]').isVisible())
     ? await page.getAttribute('[data-testid="photo-canvas"]', 'data-photo-id')
     : null;
-  await page.setInputFiles(
-    '[data-testid="input-file-picker"]',
-    resolve(SAMPLES, sampleName),
-  );
+  await page.setInputFiles('[data-testid="input-file-picker"]', fullPath);
   await page.waitForFunction(
     (oldId) => {
       const el = document.querySelector('[data-testid="photo-canvas"]');
@@ -437,6 +450,231 @@ async function main() {
       manualEditAndExportAfterFailurePassed: true,
     };
 
+    // ==================== PM-011: Late analysis after edit/preview/export + mid-analysis toggle ====================
+    // 11A: qa_dim.jpg with delayed analysis -> apply silver -> enter preview -> save -> return to edit -> release analysis -> MUST NOT mutate!
+    await page.evaluate(() => {
+      window.__PM_AUTO_ANALYSIS_HOOK__ = {
+        waitForRelease: () =>
+          new Promise((resolve) => {
+            window.__releasePm011a = resolve;
+          }),
+      };
+    });
+    await page.setInputFiles(
+      '[data-testid="input-file-picker"]',
+      resolve(AUDIT_SAMPLES, 'qa_dim.jpg'),
+    );
+    await page.waitForSelector('[data-testid="auto-summary-pill"][data-auto-status="pending"]');
+    await page.click('[data-testid="filter-card-silver"]');
+    await page.click('[data-testid="btn-open-preview"]');
+    await page.waitForSelector('[data-testid="view-preview"]');
+    const dl11a1Promise = page.waitForEvent('download');
+    await page.click('[data-testid="btn-save-copy"]');
+    const dl11a1 = await dl11a1Promise;
+    const p11a1 = resolve(EXPORTS, `pm011a_first__${dl11a1.suggestedFilename()}`);
+    await dl11a1.saveAs(p11a1);
+    const info11a1 = verifyImageWithPillow(p11a1);
+
+    // Return to editing BEFORE analysis completes, then release delayed analysis
+    await page.click('[data-testid="btn-continue-viewing"]');
+    await page.waitForSelector('[data-testid="view-viewer"]');
+    const meanBeforeLate11a = await sampleCanvasMean(page);
+    await page.evaluate(() => {
+      window.__releasePm011a?.();
+      window.__PM_AUTO_ANALYSIS_HOOK__ = undefined;
+    });
+    await page.waitForFunction(
+      () =>
+        document
+          .querySelector('[data-testid="auto-summary-pill"]')
+          ?.getAttribute('data-auto-status') === 'ready',
+    );
+    await page.waitForTimeout(100);
+    const meanAfterLate11a = await sampleCanvasMean(page);
+    const dimsAfterLate11a = (await page.textContent('[data-testid="photo-dimensions"]'))?.trim();
+    const pill11a = (await page.textContent('[data-testid="auto-summary-pill"]'))?.trim();
+    if (
+      dimsAfterLate11a !== `${info11a1.width} × ${info11a1.height}` ||
+      Math.abs(meanAfterLate11a - meanBeforeLate11a) > 0.5 ||
+      !pill11a?.includes('待采用')
+    ) {
+      throw new Error(
+        `PM-011A failed: late analysis mutated photo after returning from export! dims=${dimsAfterLate11a}, meanBefore=${meanBeforeLate11a}, meanAfter=${meanAfterLate11a}, pill=${pill11a}`,
+      );
+    }
+
+    // 11B: While analysis is pending, user opens auto drawer and pre-emptively disables exposure -> on completion, exposure MUST stay OFF!
+    await page.evaluate(() => {
+      window.__PM_AUTO_ANALYSIS_HOOK__ = {
+        waitForRelease: () =>
+          new Promise((resolve) => {
+            window.__releasePm011b = resolve;
+          }),
+      };
+    });
+    await page.setInputFiles(
+      '[data-testid="input-file-picker"]',
+      resolve(AUDIT_SAMPLES, 'qa_dim.jpg'),
+    );
+    await page.waitForSelector('[data-testid="auto-summary-pill"][data-auto-status="pending"]');
+    // Click pending pill (must be enabled!) and turn OFF exposure before analysis finishes
+    await page.click('[data-testid="auto-summary-pill"]');
+    await page.waitForSelector('[data-testid="auto-adjust-drawer"]');
+    const expSwitchPending = await page.getAttribute('[data-testid="toggle-auto-exposure"]', 'aria-checked');
+    if (expSwitchPending !== 'true') {
+      throw new Error(`PM-011B expected pending exposure switch true, got ${expSwitchPending}`);
+    }
+    await page.click('[data-testid="toggle-auto-exposure"]');
+    const expSwitchAfterClick = await page.getAttribute('[data-testid="toggle-auto-exposure"]', 'aria-checked');
+    if (expSwitchAfterClick !== 'false') {
+      throw new Error(`PM-011B expected pending exposure switch toggled false, got ${expSwitchAfterClick}`);
+    }
+    await page.evaluate(() => {
+      window.__releasePm011b?.();
+      window.__PM_AUTO_ANALYSIS_HOOK__ = undefined;
+    });
+    await page.waitForFunction(
+      () =>
+        document
+          .querySelector('[data-testid="auto-summary-pill"]')
+          ?.getAttribute('data-auto-status') === 'ready',
+    );
+    await page.waitForTimeout(80);
+    const expCheckedAfterFinish = await page.getAttribute('[data-testid="toggle-auto-exposure"]', 'aria-checked');
+    const strCheckedAfterFinish = await page.getAttribute('[data-testid="toggle-auto-straighten"]', 'aria-checked');
+    if (expCheckedAfterFinish !== 'false' || strCheckedAfterFinish !== 'true') {
+      throw new Error(
+        `PM-011B mid-analysis toggle not respected! exp=${expCheckedAfterFinish}, straighten=${strCheckedAfterFinish}`,
+      );
+    }
+    await page.click('[data-testid="auto-summary-pill"]');
+
+    report.results.PM011 = {
+      status: 'passed',
+      lateAnalysisBlockedAfterExportReturn: true,
+      midAnalysisExposureDisableRespected: true,
+    };
+
+    // ==================== PM-012: Auto -> manual straighten -> Undo restores auto summary & 1-click OFF ====================
+    await loadPhotoWaitReady(page, 's3_sea_cw2.jpg');
+    const autoDims12 = (await page.textContent('[data-testid="photo-dimensions"]'))?.trim();
+    // Apply manual straighten +5°
+    await page.click('[data-testid="tool-crop"]');
+    await page.locator('[data-testid="crop-straighten-slider"]').fill('5');
+    await page.click('[data-testid="crop-apply"]');
+    // Verify manual takeover shown
+    await page.click('[data-testid="auto-summary-pill"]');
+    const takeoverVisible = await page.locator('[data-testid="auto-straighten-takeover"]').isVisible();
+    if (!takeoverVisible) {
+      throw new Error('PM-012 expected manual takeover badge after +5° straighten');
+    }
+    await page.click('[data-testid="auto-summary-pill"]');
+    // Now click Undo -> MUST immediately restore auto summary, switch ON, no takeover badge, and 1 click turns OFF to 1200×900!
+    await page.click('[data-testid="btn-undo"]');
+    await page.waitForTimeout(80);
+    const pillAfterUndo = (await page.textContent('[data-testid="auto-summary-pill"]'))?.trim() || '';
+    const dimsAfterUndo = (await page.textContent('[data-testid="photo-dimensions"]'))?.trim();
+    await page.click('[data-testid="auto-summary-pill"]');
+    const switchAfterUndo = await page.getAttribute('[data-testid="toggle-auto-straighten"]', 'aria-checked');
+    const takeoverAfterUndo = await page.locator('[data-testid="auto-straighten-takeover"]').isVisible();
+    if (
+      !pillAfterUndo.includes('摆正') ||
+      dimsAfterUndo !== autoDims12 ||
+      switchAfterUndo !== 'true' ||
+      takeoverAfterUndo
+    ) {
+      throw new Error(
+        `PM-012 Undo desync! pill=${pillAfterUndo}, dims=${dimsAfterUndo}, switch=${switchAfterUndo}, takeover=${takeoverAfterUndo}`,
+      );
+    }
+    // Single click turns auto straighten OFF cleanly back to 1200 × 900
+    await page.click('[data-testid="toggle-auto-straighten"]');
+    await page.waitForTimeout(80);
+    const dimsAfterOneClickOff = (await page.textContent('[data-testid="photo-dimensions"]'))?.trim();
+    if (dimsAfterOneClickOff !== '1200 × 900') {
+      throw new Error(`PM-012 1-click OFF after undo failed: dims=${dimsAfterOneClickOff}`);
+    }
+    await page.click('[data-testid="auto-summary-pill"]');
+
+    report.results.PM012 = {
+      status: 'passed',
+      undoRestoredAutoSummaryAndSwitch: true,
+      singleClickOffRestoredFullFrame: true,
+    };
+
+    // ==================== PM-013 & PM-014: Browser spot-checks on audit-01 samples ====================
+    const pm1314Checks = [];
+    for (const sample of ['qa_road.jpg', 'qa_ridge.jpg', 'qa_night.jpg', 'qa_flat.jpg', 'qa_dusk.jpg']) {
+      await loadPhotoWaitReady(page, resolve(AUDIT_SAMPLES, sample));
+      const pill = (await page.textContent('[data-testid="auto-summary-pill"]'))?.trim();
+      await page.click('[data-testid="auto-summary-pill"]');
+      const sOn = await page.getAttribute('[data-testid="toggle-auto-straighten"]', 'aria-checked');
+      const eOn = await page.getAttribute('[data-testid="toggle-auto-exposure"]', 'aria-checked');
+      if (sOn !== 'false' || eOn !== 'false') {
+        throw new Error(`PM-013/014 browser check failed on ${sample}: sOn=${sOn}, eOn=${eOn}`);
+      }
+      pm1314Checks.push({ sample, pill, sOn, eOn });
+      await page.click('[data-testid="auto-summary-pill"]');
+    }
+    report.results.PM013_PM014 = { status: 'passed', browserSpotChecks: pm1314Checks };
+
+    // ==================== PM-015 & PM-016: 1:1 exact square on odd straightened safe dims + visual crop-toggle dialog + 320px drawer ====================
+    await loadPhotoWaitReady(page, 's3_sea_cw2.jpg');
+    // Apply 1:1 crop on straightened 1147×860 safe frame
+    await page.click('[data-testid="tool-crop"]');
+    await page.click('[data-testid="crop-aspect-1:1"]');
+    await page.click('[data-testid="crop-apply"]');
+    const sqDimsViewer = (await page.textContent('[data-testid="photo-dimensions"]'))?.trim();
+    // Export and verify with Pillow that width === height exactly (860 × 860)!
+    await page.click('[data-testid="btn-open-preview"]');
+    const dl15Promise = page.waitForEvent('download');
+    await page.click('[data-testid="btn-save-copy"]');
+    const dl15 = await dl15Promise;
+    const p15 = resolve(EXPORTS, `pm015_square__${dl15.suggestedFilename()}`);
+    await dl15.saveAs(p15);
+    const info15 = verifyImageWithPillow(p15);
+    if (info15.width !== info15.height || info15.width < 850) {
+      throw new Error(`PM-015 1:1 square crop after auto-straighten not exact square: ${JSON.stringify(info15)}`);
+    }
+
+    // PM-016A: Return to viewer with custom 1:1 crop -> toggle auto straighten OFF -> visual preview modal appears!
+    await page.click('[data-testid="btn-continue-viewing"]');
+    await page.waitForSelector('[data-testid="view-viewer"]');
+    await page.click('[data-testid="auto-summary-pill"]');
+    await page.click('[data-testid="toggle-auto-straighten"]');
+    await page.waitForSelector('[data-testid="auto-straighten-crop-dialog"]');
+    const hasVisualBefore = await page.locator('[data-testid="auto-crop-preview-before"] canvas').isVisible();
+    const hasVisualAfter = await page.locator('[data-testid="auto-crop-preview-after"] canvas').isVisible();
+    if (!hasVisualBefore || !hasVisualAfter) {
+      throw new Error('PM-016A crop-toggle confirm dialog missing visual before/after preview canvases');
+    }
+    await page.screenshot({ path: resolve(SHOTS, 'm3-pm016-crop-impact-preview.png') });
+    await page.click('[data-testid="btn-auto-crop-cancel"]');
+
+    // PM-016B: Narrow 320×568 screen auto drawer must stay inside viewport without overflow
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.click('[data-testid="auto-summary-pill"]');
+    await page.waitForSelector('[data-testid="auto-adjust-drawer"]');
+    const drawerBox = await page.locator('[data-testid="auto-adjust-drawer"]').boundingBox();
+    if (!drawerBox || drawerBox.x < 0 || drawerBox.y < 0 || drawerBox.x + drawerBox.width > 321 || drawerBox.y + drawerBox.height > 569) {
+      throw new Error(`PM-016B 320×568 auto drawer overflowed viewport: ${JSON.stringify(drawerBox)}`);
+    }
+    await page.screenshot({ path: resolve(SHOTS, 'm3-pm016-320px-drawer.png') });
+    await page.click('[data-testid="auto-summary-pill"]');
+    await page.setViewportSize({ width: 390, height: 844 });
+
+    report.results.PM015 = {
+      status: 'passed',
+      viewerDims: sqDimsViewer,
+      exportedDims: `${info15.width}x${info15.height}`,
+      exactSquare: info15.width === info15.height,
+    };
+    report.results.PM016 = {
+      status: 'passed',
+      visualBeforeAfterPreviewRendered: true,
+      narrow320DrawerBox: drawerBox,
+    };
+
     if (
       report.networkAudit.externalRequests.length > 0 ||
       report.networkAudit.uploadRequests.length > 0
@@ -449,7 +687,7 @@ async function main() {
       JSON.stringify(report, null, 2),
       'utf-8',
     );
-    console.log('ALL M3 DESKTOP E2E TESTS (T14-T16) PASSED!');
+    console.log('ALL M3 DESKTOP E2E TESTS (T14-T16 + PM-011..PM-016) PASSED!');
     console.log(JSON.stringify(report, null, 2));
   } finally {
     if (browser) await browser.close();

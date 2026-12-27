@@ -1,0 +1,408 @@
+{
+  "browser": "160.0.8195.45",
+  "both": [
+    {
+      "summary": "摆正 -1.9° · 提亮 +0.5 EV",
+      "dims": "1149 × 862",
+      "undo": false,
+      "canvas": [
+        1149,
+        862,
+        119.81
+      ]
+    },
+    {
+      "summary": "提亮 +0.5 EV",
+      "dims": "1200 × 900",
+      "undo": true,
+      "canvas": [
+        1200,
+        900,
+        119.95
+      ]
+    },
+    {
+      "summary": "基础修正：保留原图",
+      "dims": "1200 × 900",
+      "undo": true,
+      "canvas": [
+        1200,
+        900,
+        94.87
+      ]
+    },
+    {
+      "summary": "摆正 -1.9°",
+      "dims": "1149 × 862",
+      "undo": true,
+      "canvas": [
+        1149,
+        862,
+        94.72
+      ]
+    },
+    {
+      "summary": "摆正 -1.9° · 提亮 +0.5 EV",
+      "dims": "1149 × 862",
+      "undo": true,
+      "canvas": [
+        1149,
+        862,
+        119.81
+      ]
+    },
+    {
+      "summary": "基础修正：保留原图",
+      "dims": "1200 × 900",
+      "undo": true,
+      "canvas": [
+        1200,
+        900,
+        94.87
+      ]
+    },
+    {
+      "summary": "摆正 -1.9° · 提亮 +0.5 EV",
+      "dims": "1149 × 862",
+      "undo": true,
+      "canvas": [
+        1149,
+        862,
+        119.81
+      ]
+    }
+  ],
+  "manual-undo": {
+    "initial": {
+      "summary": "摆正 -2.0°",
+      "dims": "1147 × 860",
+      "undo": false,
+      "canvas": [
+        1147,
+        860,
+        141.96
+      ]
+    },
+    "manual": {
+      "summary": "基础修正：保留原图",
+      "dims": "1078 × 809",
+      "undo": true,
+      "canvas": [
+        1078,
+        809,
+        142.66
+      ]
+    },
+    "undo": {
+      "summary": "基础修正：保留原图",
+      "dims": "1147 × 860",
+      "undo": false,
+      "canvas": [
+        1147,
+        860,
+        141.96
+      ]
+    },
+    "popup": {
+      "straight": "false",
+      "exposure": "false",
+      "details": "轻微摆正\n-2.0°\n已手动接管\n检测到约 2.0° 倾斜，建议摆正 -2.0°（保留面积 91%）\n曝光优化\n当前曝光均衡，保留原图明暗"
+    },
+    "angle": "-2"
+  },
+  "custom-crop": {
+    "before": {
+      "summary": "摆正 -2.0°",
+      "dims": "861 × 860",
+      "undo": true,
+      "canvas": [
+        861,
+        860,
+        141.82
+      ]
+    },
+    "dialog": "关闭自动摆正将改变当前取景\n\n当前照片包含自定义裁剪，切换自动摆正会使裁后画面尺寸从 861 × 860 px 变为 900 × 900 px。\n\n确认切换\n取消",
+    "cancel": {
+      "summary": "摆正 -2.0°",
+      "dims": "861 × 860",
+      "undo": true,
+      "canvas": [
+        861,
+        860,
+        141.82
+      ]
+    },
+    "accept": {
+      "summary": "基础修正：保留原图",
+      "dims": "900 × 900",
+      "undo": true,
+      "canvas": [
+        900,
+        900,
+        141.4
+      ]
+    }
+  },
+  "late-filter": {
+    "preview": null,
+    "before": {
+      "summary": "正在分析基础修正…",
+      "dims": "1200 × 900",
+      "undo": true,
+      "canvas": [
+        1200,
+        900,
+        89.39
+      ]
+    },
+    "after": {
+      "summary": "摆正 -1.9° · 提亮 +0.5 EV",
+      "dims": "1149 × 862",
+      "undo": true,
+      "canvas": [
+        1149,
+        862,
+        117.79
+      ]
+    },
+    "info": {
+      "straight": "true",
+      "exposure": "true",
+      "details": "轻微摆正\n-1.9°\n检测到约 1.9° 倾斜，建议摆正 -1.9°（保留面积 92%）\n曝光优化\n+0.5 EV\n画面略偏暗且高光余量充足，建议保守提亮 +0.5 EV"
+    },
+    "undo": {
+      "summary": "基础修正：保留原图",
+      "dims": "1200 × 900",
+      "undo": false,
+      "canvas": [
+        1200,
+        900,
+        94.87
+      ]
+    }
+  },
+  "late-rotate": {
+    "preview": null,
+    "before": {
+      "summary": "正在分析基础修正…",
+      "dims": "900 × 1200",
+      "undo": true,
+      "canvas": [
+        900,
+        1200,
+        94.77
+      ]
+    },
+    "after": {
+      "summary": "摆正 -1.9° · 提亮 +0.5 EV",
+      "dims": "862 × 1149",
+      "undo": true,
+      "canvas": [
+        862,
+        1149,
+        119.78
+      ]
+    },
+    "info": {
+      "straight": "true",
+      "exposure": "true",
+      "details": "轻微摆正\n-1.9°\n检测到约 1.9° 倾斜，建议摆正 -1.9°（保留面积 92%）\n曝光优化\n+0.5 EV\n画面略偏暗且高光余量充足，建议保守提亮 +0.5 EV"
+    },
+    "undo": {
+      "summary": "基础修正：保留原图",
+      "dims": "1200 × 900",
+      "undo": false,
+      "canvas": [
+        1200,
+        900,
+        94.87
+      ]
+    }
+  },
+  "late-preview-return": {
+    "preview": [
+      1200,
+      900
+    ],
+    "before": {
+      "summary": "正在分析基础修正…",
+      "dims": "1200 × 900",
+      "undo": false,
+      "canvas": [
+        1200,
+        900,
+        94.87
+      ]
+    },
+    "after": {
+      "summary": "摆正 -1.9° · 提亮 +0.5 EV",
+      "dims": "1149 × 862",
+      "undo": false,
+      "canvas": [
+        1149,
+        862,
+        119.81
+      ]
+    },
+    "info": {
+      "straight": "true",
+      "exposure": "true",
+      "details": "轻微摆正\n-1.9°\n检测到约 1.9° 倾斜，建议摆正 -1.9°（保留面积 92%）\n曝光优化\n+0.5 EV\n画面略偏暗且高光余量充足，建议保守提亮 +0.5 EV"
+    }
+  },
+  "late-export-return": {
+    "preview": [
+      1200,
+      900
+    ],
+    "before": {
+      "summary": "正在分析基础修正…",
+      "dims": "1200 × 900",
+      "undo": true,
+      "canvas": [
+        1200,
+        900,
+        89.39
+      ]
+    },
+    "after": {
+      "summary": "摆正 -1.9° · 提亮 +0.5 EV",
+      "dims": "1149 × 862",
+      "undo": true,
+      "canvas": [
+        1149,
+        862,
+        117.79
+      ]
+    },
+    "info": {
+      "straight": "true",
+      "exposure": "true",
+      "details": "轻微摆正\n-1.9°\n检测到约 1.9° 倾斜，建议摆正 -1.9°（保留面积 92%）\n曝光优化\n+0.5 EV\n画面略偏暗且高光余量充足，建议保守提亮 +0.5 EV"
+    }
+  },
+  "late-preview-hold": {
+    "preview": [
+      1200,
+      900
+    ],
+    "hold": [
+      1200,
+      900
+    ],
+    "back": {
+      "summary": "有待采用的自动建议",
+      "dims": "1200 × 900",
+      "undo": false,
+      "canvas": [
+        1200,
+        900,
+        94.87
+      ]
+    }
+  },
+  "late-manual": {
+    "preview": null,
+    "before": {
+      "summary": "正在分析基础修正…",
+      "dims": "1078 × 809",
+      "undo": true,
+      "canvas": [
+        1078,
+        809,
+        113.06
+      ]
+    },
+    "after": {
+      "summary": "基础修正：保留原图",
+      "dims": "1078 × 809",
+      "undo": true,
+      "canvas": [
+        1078,
+        809,
+        113.06
+      ]
+    },
+    "info": {
+      "straight": "false",
+      "exposure": "false",
+      "details": "轻微摆正\n-1.9°\n已手动接管\n检测到约 1.9° 倾斜，建议摆正 -1.9°（保留面积 92%）\n曝光优化\n+0.5 EV\n手调优先\n画面略偏暗且高光余量充足，建议保守提亮 +0.5 EV"
+    },
+    "undo": {
+      "summary": "基础修正：保留原图",
+      "dims": "1200 × 900",
+      "undo": true,
+      "canvas": [
+        1200,
+        900,
+        113.46
+      ]
+    }
+  },
+  "late-undo-edit": {
+    "preview": null,
+    "before": {
+      "summary": "正在分析基础修正…",
+      "dims": "1200 × 900",
+      "undo": false,
+      "canvas": [
+        1200,
+        900,
+        94.87
+      ]
+    },
+    "after": {
+      "summary": "摆正 -1.9° · 提亮 +0.5 EV",
+      "dims": "1149 × 862",
+      "undo": false,
+      "canvas": [
+        1149,
+        862,
+        119.81
+      ]
+    },
+    "info": {
+      "straight": "true",
+      "exposure": "true",
+      "details": "轻微摆正\n-1.9°\n检测到约 1.9° 倾斜，建议摆正 -1.9°（保留面积 92%）\n曝光优化\n+0.5 EV\n画面略偏暗且高光余量充足，建议保守提亮 +0.5 EV"
+    }
+  },
+  "manual-exposure-s5_daylight_underexposed.jpg": {
+    "canClickPending": false,
+    "state": {
+      "summary": "基础修正：保留原图",
+      "dims": "1200 × 900",
+      "undo": true,
+      "canvas": [
+        1200,
+        900,
+        108.53
+      ]
+    },
+    "bright": "+20",
+    "detail": {
+      "straight": "false",
+      "exposure": "false",
+      "details": "轻微摆正\n画面基本水平（残余倾角约 0.2°），无需摆正\n曝光优化\n+0.3 EV\n手调优先\n画面略偏暗且高光余量充足，建议保守提亮 +0.3 EV"
+    }
+  },
+  "manual-exposure-qa_dim.jpg": {
+    "canClickPending": false,
+    "state": {
+      "summary": "摆正 -1.9°",
+      "dims": "1149 × 862",
+      "undo": true,
+      "canvas": [
+        1149,
+        862,
+        113.32
+      ]
+    },
+    "bright": "+20",
+    "detail": {
+      "straight": "true",
+      "exposure": "false",
+      "details": "轻微摆正\n-1.9°\n检测到约 1.9° 倾斜，建议摆正 -1.9°（保留面积 92%）\n曝光优化\n+0.5 EV\n手调优先\n画面略偏暗且高光余量充足，建议保守提亮 +0.5 EV"
+    }
+  }
+}

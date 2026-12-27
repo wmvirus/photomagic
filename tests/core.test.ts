@@ -33,10 +33,24 @@ import {
 } from '../src/core/geometry';
 import { computeFrameInsets } from '../src/core/frames';
 import {
+  BUILTIN_FILTERS,
+  FILTER_GROUPS,
+  ORIGINAL_FILTER,
   applyColorGradingToBuffer,
   getFilterDefinition,
   isColorStageIdentity,
 } from '../src/core/filters';
+import {
+  FAVORITES_STORAGE_KEY,
+  PERSONAL_FILTERS_STORAGE_KEY,
+  applyPersonalFilterToRecipe,
+  createPersonalFilterFromRecipe,
+  findPresetByNormalizedName,
+  loadFavorites,
+  loadPersonalFilters,
+  saveFavorites,
+  savePersonalFilters,
+} from '../src/core/userStyles';
 import {
   analyzeExposureFromRgba,
   analyzeStraightenFromRgba,
@@ -633,5 +647,333 @@ describe('M3 conservative auto straighten & exposure evaluation (T14, T15)', () 
     const afterDrag = commitTransientDrag(h, snapBefore, h.present);
     expect(afterDrag.past.length).toBe(60); // length unchanged at cap
     expect(afterDrag.present.adjustments.brightness).toBe(31);
+  });
+
+  it('PM-015: guarantees exact W === H on 1:1 square crops even on odd straightened safe dimensions', () => {
+    for (const [sw, sh] of [
+      [1147, 860],
+      [1149, 862],
+      [858, 1144],
+      [4000, 3000],
+    ]) {
+      const centered = fitMaxCropForAspect(sw, sh, 1, 0.5, 0.5);
+      const bCenter = computeCropPixelBounds(sw, sh, centered);
+      expect(bCenter.width).toBe(bCenter.height);
+      expect(bCenter.width).toBe(Math.min(sw, sh));
+
+      // Edge-aligned 1:1 crop
+      const edge = fitMaxCropForAspect(sw, sh, 1, 0, 0);
+      const bEdge = computeCropPixelBounds(sw, sh, edge);
+      expect(bEdge.width).toBe(bEdge.height);
+      expect(bEdge.x0).toBe(0);
+      expect(bEdge.y0).toBe(0);
+    }
+  });
+
+  it('PM-013 & PM-014: evaluates all 32 independent audit-01 controlled samples accurately', () => {
+    const zipPath = resolve(
+      process.cwd(),
+      'docs/reviews/assets/m3-audit-01/controlled-samples.zip',
+    );
+    expect(existsSync(zipPath)).toBe(true);
+
+    const rawJson = execFileSync(
+      'python',
+      [
+        '-c',
+        `import base64, io, json, sys, zipfile
+from PIL import Image
+res = {}
+with zipfile.ZipFile(sys.argv[1]) as z:
+    for name in sorted(z.namelist()):
+        if not name.endswith('.jpg'): continue
+        im = Image.open(io.BytesIO(z.read(name))).convert('RGBA')
+        im.thumbnail((280, 280), Image.Resampling.LANCZOS)
+        res[name] = {"w": im.width, "h": im.height, "b64": base64.b64encode(im.tobytes()).decode('ascii')}
+print(json.dumps(res))`,
+        zipPath,
+      ],
+      { encoding: 'utf-8', maxBuffer: 64 * 1024 * 1024 },
+    );
+    const images: Record<string, { w: number; h: number; b64: string }> =
+      JSON.parse(rawJson.trim());
+    expect(Object.keys(images).length).toBe(32);
+
+    const evalOne = (name: string) => {
+      const entry = images[name];
+      const buf = Buffer.from(entry.b64, 'base64');
+      const data = new Uint8ClampedArray(buf.buffer, buf.byteOffset, buf.byteLength);
+      return {
+        s: analyzeStraightenFromRgba(data, entry.w, entry.h),
+        e: analyzeExposureFromRgba(data, entry.w, entry.h),
+      };
+    };
+
+    // 1. Positive straighten controls (T14): must straighten accurately within <= 0.5° residual
+    const positiveAngles: Array<[string, number]> = [
+      ['qa_h1.2.jpg', -1.2],
+      ['qa_h-1.2.jpg', 1.2],
+      ['qa_h2.jpg', -2.0],
+      ['qa_h-2.jpg', 2.0],
+      ['qa_portrait.jpg', -2.0],
+      ['qa_portraitR.jpg', 2.0],
+      ['qa_dim.jpg', -2.0],
+    ];
+    for (const [name, expectedDeg] of positiveAngles) {
+      const { s } = evalOne(name);
+      expect(s.recommended, `${name} should straighten`).toBe(true);
+      expect(
+        Math.abs(s.suggestedDeg - expectedDeg),
+        `${name} suggested ${s.suggestedDeg} vs ${expectedDeg}`,
+      ).toBeLessThanOrEqual(0.5);
+    }
+
+    // 2. PM-013: ALL 9 sloped streets + qa_road + qa_ridge + upright/out-of-range/panorama/pet MUST skip straighten
+    const mustSkipStraighten = [
+      'qa_h0.jpg',
+      'qa_h0.2.jpg',
+      'qa_h3.9.jpg',
+      'qa_panorama.jpg',
+      'qa_pet.jpg',
+      'qa_flat.jpg',
+      'qa_dusk.jpg',
+      'qa_night.jpg',
+      'qa_ridge.jpg',
+      'qa_road.jpg',
+      'bench_street_-2_135.jpg',
+      'bench_street_-2_220.jpg',
+      'bench_street_-2_340.jpg',
+      'bench_street_1_135.jpg',
+      'bench_street_1_220.jpg',
+      'bench_street_1_340.jpg',
+      'bench_street_2_135.jpg',
+      'bench_street_2_220.jpg',
+      'bench_street_2_340.jpg',
+    ];
+    for (const name of mustSkipStraighten) {
+      const { s } = evalOne(name);
+      expect(
+        s.recommended,
+        `PM-013: ${name} should skip straighten, got ${JSON.stringify(s)}`,
+      ).toBe(false);
+    }
+
+    // 3. PM-014: ALL 6 night brightness levels + qa_night + qa_flat + qa_dusk MUST skip exposure lift
+    const mustSkipExposure = [
+      'bench_night_30.jpg',
+      'bench_night_40.jpg',
+      'bench_night_50.jpg',
+      'bench_night_60.jpg',
+      'bench_night_70.jpg',
+      'bench_night_85.jpg',
+      'qa_night.jpg',
+      'qa_flat.jpg',
+      'qa_dusk.jpg',
+    ];
+    for (const name of mustSkipExposure) {
+      const { e } = evalOne(name);
+      expect(
+        e.recommended,
+        `PM-014: ${name} should skip exposure, got ${JSON.stringify(e)}`,
+      ).toBe(false);
+    }
+
+    // 4. Genuine dim underexposed scene (qa_dim) MUST still receive conservative lift
+    const dimRes = evalOne('qa_dim.jpg');
+    expect(dimRes.e.recommended).toBe(true);
+    expect(dimRes.e.suggestedEv).toBeGreaterThanOrEqual(0.3);
+    expect(dimRes.e.suggestedEv).toBeLessThanOrEqual(0.5);
+  });
+});
+
+describe('M4-A 12 original built-in filters & personal filter presets (T17, T18)', () => {
+  it('T17: defines exactly 12 distinct built-in filters across 4 groups with Original kept separate', () => {
+    expect(ORIGINAL_FILTER.id).toBe('original');
+    expect(FILTER_GROUPS.map((g) => g.id)).toEqual(['bright', 'warm', 'city', 'bw']);
+    expect(BUILTIN_FILTERS.length).toBe(12);
+    expect(BUILTIN_FILTERS.some((f) => f.id === 'original')).toBe(false);
+
+    for (const grp of FILTER_GROUPS) {
+      const inGroup = BUILTIN_FILTERS.filter((f) => f.group === grp.id);
+      expect(inGroup.length).toBe(3);
+    }
+
+    // Build a rich multi-hue test patch (sky blue, foliage green, warm skin/sunset, shadow, highlight, neutral gray)
+    const palette = new Uint8ClampedArray([
+      80, 145, 220, 255,   // sky blue
+      90, 168, 72, 255,    // foliage green
+      215, 140, 105, 255,  // warm skin/apricot
+      42, 48, 58, 255,     // cool shadow
+      235, 232, 228, 255,  // near-white highlight
+      128, 128, 128, 255,  // neutral mid-gray
+    ]);
+
+    const fingerprints = new Set<string>();
+    for (const filter of BUILTIN_FILTERS) {
+      // 0% intensity MUST be exact pixel identity
+      const zeroBuf = new Uint8ClampedArray(palette);
+      applyColorGradingToBuffer(zeroBuf, {
+        ...createDefaultRecipe(),
+        filterId: filter.id,
+        filterIntensity: 0,
+      });
+      expect(Array.from(zeroBuf)).toEqual(Array.from(palette));
+
+      // 100% intensity MUST differ from original and from every other built-in filter
+      const fullBuf = new Uint8ClampedArray(palette);
+      applyColorGradingToBuffer(fullBuf, {
+        ...createDefaultRecipe(),
+        filterId: filter.id,
+        filterIntensity: 100,
+      });
+      expect(Array.from(fullBuf)).not.toEqual(Array.from(palette));
+      const fp = Array.from(fullBuf).join(',');
+      expect(fingerprints.has(fp), `Filter ${filter.id} duplicated another filter output`).toBe(false);
+      fingerprints.add(fp);
+
+      // 50% intensity MUST interpolate smoothly between 0% and 100%
+      const midBuf = new Uint8ClampedArray(palette);
+      applyColorGradingToBuffer(midBuf, {
+        ...createDefaultRecipe(),
+        filterId: filter.id,
+        filterIntensity: 50,
+      });
+      let maxMidErr = 0;
+      for (let i = 0; i < palette.length; i += 4) {
+        for (let c = 0; c < 3; c++) {
+          const expectedMid = Math.round(palette[i + c] + (fullBuf[i + c] - palette[i + c]) * 0.5);
+          maxMidErr = Math.max(maxMidErr, Math.abs(midBuf[i + c] - expectedMid));
+        }
+      }
+      expect(maxMidErr).toBeLessThanOrEqual(1);
+
+      // All 3 monochrome filters MUST be strictly neutral R === G === B at 100%
+      if (filter.isMonochrome) {
+        for (let i = 0; i < fullBuf.length; i += 4) {
+          expect(fullBuf[i]).toBe(fullBuf[i + 1]);
+          expect(fullBuf[i + 1]).toBe(fullBuf[i + 2]);
+        }
+      }
+    }
+  });
+
+  it('T18: personal filter preset strictly excludes geometry/auto/frame, preserves target layout on apply, and handles storage failures gracefully', () => {
+    const store = new Map<string, string>();
+    const fakeStorage = {
+      getItem: (k: string) => (store.has(k) ? store.get(k)! : null),
+      setItem: (k: string, v: string) => {
+        store.set(k, v);
+      },
+      removeItem: (k: string) => {
+        store.delete(k);
+      },
+      clear: () => store.clear(),
+      key: () => null,
+      length: 0,
+    };
+    const origWindow = globalThis.window;
+    Object.defineProperty(globalThis, 'window', {
+      value: { localStorage: fakeStorage },
+      configurable: true,
+    });
+
+    try {
+      const sourceRecipe = {
+        ...createDefaultRecipe(),
+        rotate90: 1 as const,
+        straightenDeg: -2.0,
+        straightenSource: 'auto' as const,
+        autoExposureEv: 0.4,
+        crop: { left: 0.1, top: 0.1, width: 0.6, height: 0.6 },
+        filterId: 'coast',
+        filterVersion: 1,
+        filterIntensity: 80,
+        adjustments: { brightness: 15, temperature: -10, vibrance: 12 },
+        frame: { type: 'white' as const, widthPct: 8 },
+      };
+
+      const preset = createPersonalFilterFromRecipe('  海边清透  ', sourceRecipe);
+      expect(preset.name).toBe('海边清透');
+      expect(savePersonalFilters([preset]).ok).toBe(true);
+
+      // Verify raw persisted JSON contains ZERO geometry/auto/frame/photo keys
+      const rawJson = store.get(PERSONAL_FILTERS_STORAGE_KEY)!;
+      expect(rawJson).not.toContain('crop');
+      expect(rawJson).not.toContain('rotate90');
+      expect(rawJson).not.toContain('straighten');
+      expect(rawJson).not.toContain('autoExposure');
+      expect(rawJson).not.toContain('frame');
+
+      // Duplicate name check is case-insensitive & trimmed
+      const loaded = loadPersonalFilters();
+      expect(loaded.error).toBeUndefined();
+      expect(loaded.data.length).toBe(1);
+      expect(findPresetByNormalizedName(loaded.data, '海边清透')?.id).toBe(preset.id);
+
+      // Apply to another photo with 4:3 crop + polaroid frame + auto exposure -> layout preserved!
+      const targetRecipe = {
+        ...createDefaultRecipe(),
+        rotate90: 3 as const,
+        straightenDeg: 1.5,
+        straightenSource: 'manual' as const,
+        autoExposureEv: 0.3,
+        crop: { left: 0.05, top: 0.12, width: 0.8, height: 0.6 },
+        filterId: 'silver',
+        filterIntensity: 100,
+        adjustments: { brightness: -5, temperature: 8, vibrance: -4 },
+        frame: { type: 'polaroid' as const, widthPct: 9 },
+      };
+
+      const { recipe: applied, missingBaseFilter } = applyPersonalFilterToRecipe(
+        targetRecipe,
+        loaded.data[0],
+      );
+      expect(missingBaseFilter).toBe(false);
+      expect(applied.filterId).toBe('coast');
+      expect(applied.filterIntensity).toBe(80);
+      expect(applied.adjustments).toEqual({ brightness: 15, temperature: -10, vibrance: 12 });
+      // Target geometry, auto exposure, and frame strictly preserved
+      expect(applied.rotate90).toBe(3);
+      expect(applied.straightenDeg).toBe(1.5);
+      expect(applied.straightenSource).toBe('manual');
+      expect(applied.autoExposureEv).toBe(0.3);
+      expect(applied.crop).toEqual(targetRecipe.crop);
+      expect(applied.frame).toEqual(targetRecipe.frame);
+
+      // Missing base filter fallback
+      const missingRes = applyPersonalFilterToRecipe(targetRecipe, {
+        ...preset,
+        filterId: 'deleted_legacy_filter',
+      });
+      expect(missingRes.missingBaseFilter).toBe(true);
+      expect(missingRes.recipe.filterId).toBe('original');
+      expect(missingRes.recipe.filterIntensity).toBe(0);
+      expect(missingRes.recipe.adjustments).toEqual({ brightness: 15, temperature: -10, vibrance: 12 });
+
+      // Favorites save/load ignores invalid IDs & 'original'
+      expect(saveFavorites(['coast', 'silver', 'original', 'nonexistent']).ok).toBe(true);
+      expect(loadFavorites().data).toEqual(['coast', 'silver']);
+
+      // Corrupted JSON & storage write failures handled gracefully
+      store.set(PERSONAL_FILTERS_STORAGE_KEY, '{not-valid-json');
+      const corruptRes = loadPersonalFilters();
+      expect(corruptRes.data).toEqual([]);
+      expect(corruptRes.error).toBeTruthy();
+
+      fakeStorage.setItem = () => {
+        throw new Error('QuotaExceededError');
+      };
+      const failWrite = savePersonalFilters([preset]);
+      expect(failWrite.ok).toBe(false);
+      expect(failWrite.error).toBeTruthy();
+      const failFav = saveFavorites(['coast']);
+      expect(failFav.ok).toBe(false);
+      expect(store.has(FAVORITES_STORAGE_KEY)).toBe(true);
+    } finally {
+      Object.defineProperty(globalThis, 'window', {
+        value: origWindow,
+        configurable: true,
+      });
+    }
   });
 });

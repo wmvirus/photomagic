@@ -1,0 +1,184 @@
+{
+  "browserVersion": "160.0.8195.45",
+  "networkAudit": {
+    "totalRequests": 4,
+    "externalRequests": [],
+    "uploadRequests": []
+  },
+  "fixes": {
+    "PM-003": {
+      "status": "passed",
+      "sameNameBlockedBeforeWritable": true,
+      "renamedTargetConfirmed": true,
+      "cancelledZeroWrites": true
+    },
+    "PM-004": {
+      "status": "passed",
+      "dropBlockedDuringExport": true,
+      "lateEncodedBlobDiscardedAfterCancel": true,
+      "osDeliveryNoFalseCancel": true
+    },
+    "PM-005": {
+      "status": "passed",
+      "cleanPhotoSwitchesDirectly": true,
+      "menuReplaceGuarded": true,
+      "dropBlockedCropBypass": true,
+      "corruptFilePreservedOldCropDraft": true,
+      "unconfirmedDownloadPreservedOldPhotoAndUndo": true,
+      "confirmedPickerAutoReplaced": true,
+      "historyCap61DragStillGuarded": true
+    },
+    "PM-006": {
+      "status": "passed",
+      "framesVerified": {
+        "none": {
+          "format": "PNG",
+          "mode": "RGBA",
+          "size": [
+            800,
+            600
+          ],
+          "interiorTl": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "center": [
+            240,
+            210,
+            80,
+            220
+          ],
+          "border": null
+        },
+        "white": {
+          "format": "PNG",
+          "mode": "RGBA",
+          "size": [
+            872,
+            672
+          ],
+          "interiorTl": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "center": [
+            240,
+            210,
+            80,
+            220
+          ],
+          "border": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "black": {
+          "format": "PNG",
+          "mode": "RGBA",
+          "size": [
+            872,
+            672
+          ],
+          "interiorTl": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "center": [
+            240,
+            210,
+            80,
+            220
+          ],
+          "border": [
+            0,
+            0,
+            0,
+            255
+          ]
+        },
+        "polaroid": {
+          "format": "PNG",
+          "mode": "RGBA",
+          "size": [
+            872,
+            737
+          ],
+          "interiorTl": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "center": [
+            240,
+            210,
+            80,
+            220
+          ],
+          "border": [
+            255,
+            255,
+            255,
+            255
+          ]
+        }
+      },
+      "alpha252Preserved": true,
+      "edgeColumn4kPreserved": true
+    },
+    "PM-007": {
+      "status": "passed",
+      "largeBoxVisibleBracketResize": "取景 3308 × 2308 px",
+      "microCropScreenSize": "25x19",
+      "dimsPreserved": "取景 320 × 240 px",
+      "movedDeltaPx": {
+        "dx": 90,
+        "dy": 70
+      }
+    },
+    "PM-008": {
+      "status": "passed",
+      "downscale800Option": "降尺寸导出（600 × 450）",
+      "consecutive600RemovedDownscaleBtn": true,
+      "formatMismatchBlockedFakeJpg": true,
+      "pngFallbackVerified": true
+    },
+    "PM-009": {
+      "status": "passed",
+      "crop320DockBottomY": 560,
+      "export375SaveButtonBottomY": 419,
+      "routineDetailsCollapsed": true,
+      "importantWarningsVisible": true,
+      "ratioScrollCueVisible": true
+    },
+    "FILTER_THUMBNAIL_SYNC": {
+      "status": "passed",
+      "thumbIntensities": {
+        "clear": "75",
+        "apricot": "75",
+        "silver": "100"
+      },
+      "appliedIntensities": {
+        "silver": "100%",
+        "clear": "75%",
+        "apricot": "75%"
+      }
+    },
+    "PM-010": {
+      "status": "passed",
+      "sampleCount": 30,
+      "dragCanvasWidth": 720,
+      "idleCanvasWidth": 1600,
+      "medianMs": 18.4,
+      "p95Ms": 19.4
+    }
+  }
+}

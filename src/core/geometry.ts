@@ -119,6 +119,8 @@ export function clampCropRect(
 /**
  * Exact integer crop pixel bounds in the safe usable frame.
  * Right (x1) and bottom (y1) are exclusive, matching docs/ENGINEERING.md §3.
+ * PM-015: Determine exact integer (width, height) first, then clamp origin (x0, y0),
+ * so 1:1 square crops always produce exact equal width === height (never off by 1px on odd safe widths).
  */
 export function computeCropPixelBounds(
   safePxWidth: number,
@@ -126,25 +128,17 @@ export function computeCropPixelBounds(
   crop: NormalizedCropRect,
 ): CropPixelBounds {
   const c = clampCropRect(crop, 0.01);
-  const x0 = clamp(Math.round(c.left * safePxWidth), 0, safePxWidth - 1);
-  const y0 = clamp(Math.round(c.top * safePxHeight), 0, safePxHeight - 1);
-  const x1 = clamp(
-    Math.round((c.left + c.width) * safePxWidth),
-    x0 + 1,
-    safePxWidth,
-  );
-  const y1 = clamp(
-    Math.round((c.top + c.height) * safePxHeight),
-    y0 + 1,
-    safePxHeight,
-  );
+  const width = clamp(Math.round(c.width * safePxWidth), 1, safePxWidth);
+  const height = clamp(Math.round(c.height * safePxHeight), 1, safePxHeight);
+  const x0 = clamp(Math.round(c.left * safePxWidth), 0, safePxWidth - width);
+  const y0 = clamp(Math.round(c.top * safePxHeight), 0, safePxHeight - height);
   return {
     x0,
     y0,
-    x1,
-    y1,
-    width: x1 - x0,
-    height: y1 - y0,
+    x1: x0 + width,
+    y1: y0 + height,
+    width,
+    height,
   };
 }
 

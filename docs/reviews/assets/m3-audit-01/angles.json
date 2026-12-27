@@ -1,0 +1,380 @@
+{
+  "browser": "160.0.8195.45",
+  "qa_h0.jpg": {
+    "summary": "提亮 +0.3 EV",
+    "dims": "1200 × 900",
+    "undo": false,
+    "canvas": [
+      1200,
+      900,
+      150.27
+    ],
+    "straight": "false",
+    "exposure": "true",
+    "details": "轻微摆正\n画面基本水平（残余倾角约 0.2°），无需摆正\n曝光优化\n+0.3 EV\n画面略偏暗且高光余量充足，建议保守提亮 +0.3 EV"
+  },
+  "qa_h0.2.jpg": {
+    "summary": "提亮 +0.3 EV",
+    "dims": "1200 × 900",
+    "undo": false,
+    "canvas": [
+      1200,
+      900,
+      150.33
+    ],
+    "straight": "false",
+    "exposure": "true",
+    "details": "轻微摆正\n画面基本水平（残余倾角约 0.2°），无需摆正\n曝光优化\n+0.3 EV\n画面略偏暗且高光余量充足，建议保守提亮 +0.3 EV"
+  },
+  "qa_h1.2.jpg": {
+    "summary": "摆正 -1.6° · 提亮 +0.3 EV",
+    "dims": "1157 × 868",
+    "undo": false,
+    "canvas": [
+      1157,
+      868,
+      150.11
+    ],
+    "straight": "true",
+    "exposure": "true",
+    "details": "轻微摆正\n-1.6°\n检测到约 1.6° 倾斜，建议摆正 -1.6°（保留面积 93%）\n曝光优化\n+0.3 EV\n画面略偏暗且高光余量充足，建议保守提亮 +0.3 EV"
+  },
+  "qa_h-1.2.jpg": {
+    "summary": "摆正 +1.6° · 提亮 +0.3 EV",
+    "dims": "1157 × 868",
+    "undo": false,
+    "canvas": [
+      1157,
+      868,
+      150.11
+    ],
+    "straight": "true",
+    "exposure": "true",
+    "details": "轻微摆正\n+1.6°\n检测到约 1.6° 倾斜，建议摆正 +1.6°（保留面积 93%）\n曝光优化\n+0.3 EV\n画面略偏暗且高光余量充足，建议保守提亮 +0.3 EV"
+  },
+  "qa_h2.jpg": {
+    "summary": "摆正 -2.0° · 提亮 +0.3 EV",
+    "dims": "1147 × 860",
+    "undo": false,
+    "canvas": [
+      1147,
+      860,
+      150.05
+    ],
+    "straight": "true",
+    "exposure": "true",
+    "details": "轻微摆正\n-2.0°\n检测到约 2.0° 倾斜，建议摆正 -2.0°（保留面积 91%）\n曝光优化\n+0.3 EV\n画面略偏暗且高光余量充足，建议保守提亮 +0.3 EV"
+  },
+  "qa_h-2.jpg": {
+    "summary": "摆正 +2.0° · 提亮 +0.3 EV",
+    "dims": "1147 × 860",
+    "undo": false,
+    "canvas": [
+      1147,
+      860,
+      150.05
+    ],
+    "straight": "true",
+    "exposure": "true",
+    "details": "轻微摆正\n+2.0°\n检测到约 2.0° 倾斜，建议摆正 +2.0°（保留面积 91%）\n曝光优化\n+0.3 EV\n画面略偏暗且高光余量充足，建议保守提亮 +0.3 EV"
+  },
+  "qa_h3.9.jpg": {
+    "summary": "提亮 +0.3 EV",
+    "dims": "1200 × 900",
+    "undo": false,
+    "canvas": [
+      1200,
+      900,
+      150.32
+    ],
+    "straight": "false",
+    "exposure": "true",
+    "details": "轻微摆正\n主线条倾角约 4.0°（超出 3° 保守自动范围），疑似山坡或刻意构图，保留原角度\n曝光优化\n+0.3 EV\n画面略偏暗且高光余量充足，建议保守提亮 +0.3 EV"
+  },
+  "qa_portrait.jpg": {
+    "summary": "摆正 -2.1° · 提亮 +0.3 EV",
+    "dims": "858 × 1144",
+    "undo": false,
+    "canvas": [
+      858,
+      1144,
+      150.02
+    ],
+    "straight": "true",
+    "exposure": "true",
+    "details": "轻微摆正\n-2.1°\n检测到约 2.1° 倾斜，建议摆正 -2.1°（保留面积 91%）\n曝光优化\n+0.3 EV\n画面略偏暗且高光余量充足，建议保守提亮 +0.3 EV"
+  },
+  "qa_portraitR.jpg": {
+    "summary": "摆正 +2.0° · 提亮 +0.3 EV",
+    "dims": "860 × 1147",
+    "undo": false,
+    "canvas": [
+      860,
+      1147,
+      150.04
+    ],
+    "straight": "true",
+    "exposure": "true",
+    "details": "轻微摆正\n+2.0°\n检测到约 2.0° 倾斜，建议摆正 +2.0°（保留面积 91%）\n曝光优化\n+0.3 EV\n画面略偏暗且高光余量充足，建议保守提亮 +0.3 EV"
+  },
+  "qa_panorama.jpg": {
+    "summary": "提亮 +0.3 EV",
+    "dims": "2100 × 800",
+    "undo": false,
+    "canvas": [
+      1600,
+      610,
+      150.33
+    ],
+    "straight": "false",
+    "exposure": "true",
+    "details": "轻微摆正\n去空角后保留面积约 83%（低于 90% 阈值），已跳过\n曝光优化\n+0.3 EV\n画面略偏暗且高光余量充足，建议保守提亮 +0.3 EV"
+  },
+  "qa_dim.jpg": {
+    "summary": "摆正 -1.9° · 提亮 +0.5 EV",
+    "dims": "1149 × 862",
+    "undo": false,
+    "canvas": [
+      1149,
+      862,
+      119.81
+    ],
+    "straight": "true",
+    "exposure": "true",
+    "details": "轻微摆正\n-1.9°\n检测到约 1.9° 倾斜，建议摆正 -1.9°（保留面积 92%）\n曝光优化\n+0.5 EV\n画面略偏暗且高光余量充足，建议保守提亮 +0.5 EV"
+  },
+  "qa_ridge.jpg": {
+    "summary": "摆正 -1.8°",
+    "dims": "1152 × 864",
+    "undo": false,
+    "canvas": [
+      1152,
+      864,
+      136.7
+    ],
+    "straight": "true",
+    "exposure": "false",
+    "details": "轻微摆正\n-1.8°\n检测到约 1.8° 倾斜，建议摆正 -1.8°（保留面积 92%）\n曝光优化\n当前曝光均衡，保留原图明暗"
+  },
+  "qa_road.jpg": {
+    "summary": "摆正 -2.0° · 提亮 +0.3 EV",
+    "dims": "1147 × 860",
+    "undo": false,
+    "canvas": [
+      1147,
+      860,
+      144.04
+    ],
+    "straight": "true",
+    "exposure": "true",
+    "details": "轻微摆正\n-2.0°\n检测到约 2.0° 倾斜，建议摆正 -2.0°（保留面积 91%）\n曝光优化\n+0.3 EV\n画面略偏暗且高光余量充足，建议保守提亮 +0.3 EV"
+  },
+  "qa_pet.jpg": {
+    "summary": "基础修正：保留原图",
+    "dims": "1200 × 900",
+    "undo": false,
+    "canvas": [
+      1200,
+      900,
+      132.16
+    ],
+    "straight": "false",
+    "exposure": "false",
+    "details": "轻微摆正\n检测到左右垂直线汇聚透视（如仰拍建筑），保留原透视不强行摆正\n曝光优化\n当前曝光均衡，保留原图明暗"
+  },
+  "qa_flat.jpg": {
+    "summary": "提亮 +0.3 EV",
+    "dims": "1200 × 900",
+    "undo": false,
+    "canvas": [
+      1200,
+      900,
+      99.93
+    ],
+    "straight": "false",
+    "exposure": "true",
+    "details": "轻微摆正\n未检测到足够清晰的水平或垂直结构线\n曝光优化\n+0.3 EV\n画面略偏暗且高光余量充足，建议保守提亮 +0.3 EV"
+  },
+  "qa_dusk.jpg": {
+    "summary": "提亮 +0.2 EV",
+    "dims": "1200 × 900",
+    "undo": false,
+    "canvas": [
+      1200,
+      900,
+      90.89
+    ],
+    "straight": "false",
+    "exposure": "true",
+    "details": "轻微摆正\n画面基本水平（残余倾角约 0.1°），无需摆正\n曝光优化\n+0.2 EV\n画面略偏暗且高光余量充足，建议保守提亮 +0.2 EV"
+  },
+  "qa_night.jpg": {
+    "summary": "提亮 +0.5 EV",
+    "dims": "1200 × 900",
+    "undo": false,
+    "canvas": [
+      1200,
+      900,
+      81.69
+    ],
+    "straight": "false",
+    "exposure": "true",
+    "details": "轻微摆正\n画面包含较多斜向线条或自然纹理，保留原角度\n曝光优化\n+0.5 EV\n画面略偏暗且高光余量充足，建议保守提亮 +0.5 EV"
+  },
+  "cat.png": {
+    "summary": "基础修正：保留原图",
+    "dims": "451 × 300",
+    "undo": false,
+    "canvas": [
+      451,
+      300,
+      117.37
+    ],
+    "straight": "false",
+    "exposure": "false",
+    "details": "轻微摆正\n画面包含较多斜向线条或自然纹理，保留原角度\n曝光优化\n当前曝光均衡，保留原图明暗"
+  },
+  "s3_building_0.jpg": {
+    "summary": "基础修正：保留原图",
+    "dims": "1200 × 900",
+    "undo": false,
+    "canvas": [
+      1200,
+      900,
+      157.79
+    ],
+    "straight": "false",
+    "exposure": "false",
+    "details": "轻微摆正\n画面基本水平（残余倾角约 0.0°），无需摆正\n曝光优化\n当前曝光均衡，保留原图明暗"
+  },
+  "s3_building_ccw2.jpg": {
+    "summary": "摆正 +2.0°",
+    "dims": "1147 × 860",
+    "undo": false,
+    "canvas": [
+      1147,
+      860,
+      157.75
+    ],
+    "straight": "true",
+    "exposure": "false",
+    "details": "轻微摆正\n+2.0°\n检测到约 2.0° 倾斜，建议摆正 +2.0°（保留面积 91%）\n曝光优化\n当前曝光均衡，保留原图明暗"
+  },
+  "s3_building_cw2.jpg": {
+    "summary": "摆正 -2.0°",
+    "dims": "1147 × 860",
+    "undo": false,
+    "canvas": [
+      1147,
+      860,
+      157.75
+    ],
+    "straight": "true",
+    "exposure": "false",
+    "details": "轻微摆正\n-2.0°\n检测到约 2.0° 倾斜，建议摆正 -2.0°（保留面积 91%）\n曝光优化\n当前曝光均衡，保留原图明暗"
+  },
+  "s3_sea_0.jpg": {
+    "summary": "基础修正：保留原图",
+    "dims": "1200 × 900",
+    "undo": false,
+    "canvas": [
+      1200,
+      900,
+      141.6
+    ],
+    "straight": "false",
+    "exposure": "false",
+    "details": "轻微摆正\n画面基本水平（残余倾角约 0.1°），无需摆正\n曝光优化\n当前曝光均衡，保留原图明暗"
+  },
+  "s3_sea_ccw2.jpg": {
+    "summary": "摆正 +2.0°",
+    "dims": "1147 × 860",
+    "undo": false,
+    "canvas": [
+      1147,
+      860,
+      141.96
+    ],
+    "straight": "true",
+    "exposure": "false",
+    "details": "轻微摆正\n+2.0°\n检测到约 2.0° 倾斜，建议摆正 +2.0°（保留面积 91%）\n曝光优化\n当前曝光均衡，保留原图明暗"
+  },
+  "s3_sea_cw2.jpg": {
+    "summary": "摆正 -2.0°",
+    "dims": "1147 × 860",
+    "undo": false,
+    "canvas": [
+      1147,
+      860,
+      141.96
+    ],
+    "straight": "true",
+    "exposure": "false",
+    "details": "轻微摆正\n-2.0°\n检测到约 2.0° 倾斜，建议摆正 -2.0°（保留面积 91%）\n曝光优化\n当前曝光均衡，保留原图明暗"
+  },
+  "s5_backlight_silhouette.jpg": {
+    "summary": "基础修正：保留原图",
+    "dims": "1200 × 900",
+    "undo": false,
+    "canvas": [
+      1200,
+      900,
+      135.45
+    ],
+    "straight": "false",
+    "exposure": "false",
+    "details": "轻微摆正\n画面包含较多斜向线条或自然纹理，保留原角度\n曝光优化\n识别为强逆光或剪影画面，跳过自动曝光以防高光过曝或发灰"
+  },
+  "s5_daylight_normal.jpg": {
+    "summary": "基础修正：保留原图",
+    "dims": "1200 × 900",
+    "undo": false,
+    "canvas": [
+      1200,
+      900,
+      160.23
+    ],
+    "straight": "false",
+    "exposure": "false",
+    "details": "轻微摆正\n检测到左右垂直线汇聚透视（如仰拍建筑），保留原透视不强行摆正\n曝光优化\n当前曝光均衡，保留原图明暗"
+  },
+  "s5_daylight_underexposed.jpg": {
+    "summary": "提亮 +0.3 EV",
+    "dims": "1200 × 900",
+    "undo": false,
+    "canvas": [
+      1200,
+      900,
+      104.94
+    ],
+    "straight": "false",
+    "exposure": "true",
+    "details": "轻微摆正\n画面基本水平（残余倾角约 0.2°），无需摆正\n曝光优化\n+0.3 EV\n画面略偏暗且高光余量充足，建议保守提亮 +0.3 EV"
+  },
+  "s5_night_city.jpg": {
+    "summary": "基础修正：保留原图",
+    "dims": "1200 × 900",
+    "undo": false,
+    "canvas": [
+      1200,
+      900,
+      27.74
+    ],
+    "straight": "false",
+    "exposure": "false",
+    "details": "轻微摆正\n水平与垂直参考线方向存在冲突（疑似斜坡或台阶），保留原角度\n曝光优化\n识别为夜景或暗调氛围，跳过自动提亮以保留夜色"
+  },
+  "s5_scene_palette.jpg": {
+    "summary": "基础修正：保留原图",
+    "dims": "1600 × 1200",
+    "undo": false,
+    "canvas": [
+      1600,
+      1200,
+      127.82
+    ],
+    "straight": "false",
+    "exposure": "false",
+    "details": "轻微摆正\n水平与垂直参考线方向存在冲突（疑似斜坡或台阶），保留原角度\n曝光优化\n当前曝光均衡，保留原图明暗"
+  }
+}

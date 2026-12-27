@@ -34,6 +34,16 @@ import {
 } from './core/pipeline';
 import { deliverExportArtifact, getSaveCapabilities } from './core/save';
 import { getFilterDefinition } from './core/filters';
+import {
+  applyPersonalFilterToRecipe,
+  createPersonalFilterFromRecipe,
+  findPresetByNormalizedName,
+  loadFavorites,
+  loadPersonalFilters,
+  saveFavorites,
+  savePersonalFilters,
+  type UserFilterPreset,
+} from './core/userStyles';
 import type { FrameType } from './core/frames';
 import {
   computeSafeFrameMetrics,
@@ -120,6 +130,19 @@ interface PendingAutoCropConfirm {
   beforeHeight: number;
   afterWidth: number;
   afterHeight: number;
+  candidateRecipe: EditRecipe;
+}
+
+interface SavePresetModalState {
+  name: string;
+  duplicatePreset: UserFilterPreset | null;
+  error: string | null;
+}
+
+interface RenamePresetModalState {
+  preset: UserFilterPreset;
+  name: string;
+  error: string | null;
 }
 
 interface LoadErrorState {
@@ -255,9 +278,38 @@ export function App() {
   const [autoAnalysis, setAutoAnalysis] = useState<AutoAnalysisResult | null>(
     null,
   );
+  const [pendingStraightenAllowed, setPendingStraightenAllowed] =
+    useState(true);
+  const [pendingExposureAllowed, setPendingExposureAllowed] = useState(true);
   const [showAutoDrawer, setShowAutoDrawer] = useState(false);
   const [pendingAutoCropConfirm, setPendingAutoCropConfirm] =
     useState<PendingAutoCropConfirm | null>(null);
+
+  // M4-A: Filter library, favorites & personal filters (R10 / T17-T18)
+  const [isFilterLibraryOpen, setIsFilterLibraryOpen] = useState(false);
+  const [initialStyles] = useState(() => {
+    const favRes = loadFavorites();
+    const personalRes = loadPersonalFilters();
+    const notices = [favRes.error, personalRes.error].filter(
+      (x): x is string => Boolean(x),
+    );
+    return {
+      favorites: favRes.data,
+      personalFilters: personalRes.data,
+      notice: notices.length > 0 ? notices.join(' ') : null,
+    };
+  });
+  const [favorites, setFavorites] = useState<string[]>(initialStyles.favorites);
+  const [personalFilters, setPersonalFilters] = useState<UserFilterPreset[]>(
+    initialStyles.personalFilters,
+  );
+  const [styleStorageNotice, setStyleStorageNotice] = useState<string | null>(
+    initialStyles.notice,
+  );
+  const [savePresetModal, setSavePresetModal] =
+    useState<SavePresetModalState | null>(null);
+  const [renamePresetModal, setRenamePresetModal] =
+    useState<RenamePresetModalState | null>(null);
 
   const [view, setView] = useState<ViewMode>('landing');
   const [activeTool, setActiveTool] = useState<EditorTool>('filter');
@@ -319,6 +371,9 @@ export function App() {
   const userTookOverExposureRef = useRef(false);
   const userDisabledStraightenRef = useRef(false);
   const userDisabledExposureRef = useRef(false);
+  // PM-011: Sticky per-photo block — once user edits, previews, or exports this photo,
+  // a late-finishing auto-analysis MUST NEVER mutate the photo even after returning to viewer!
+  const autoApplyBlockedRef = useRef(false);
 
   currentPhotoRef.current = photo;
   latestRecipeRef.current = recipe;
@@ -389,6 +444,7 @@ export function App() {
   const commitChange = useCallback(
     (updater: (prev: EditRecipe) => EditRecipe) => {
       setIsComparing(false);
+      autoApplyBlockedRef.current = true;
       setHistory((prev) => {
         const candidate = updater(prev.present);
         if (recipesEqual(prev.present, candidate)) {
@@ -438,6 +494,7 @@ export function App() {
       // NEVER via past.length (which stops growing at the 60-entry history cap!).
       const changed = !recipesEqual(snap, prev.present);
       if (changed) {
+        autoApplyBlockedRef.current = true;
         bumpRevision();
         if (prev.present.adjustments.brightness !== snap.adjustments.brightness) {
           userTookOverExposureRef.current = true;
@@ -453,10 +510,14 @@ export function App() {
   const handleUndo = useCallback(() => {
     if (activeTool === 'crop' || isExporting) return;
     setIsComparing(false);
+    autoApplyBlockedRef.current = true;
     setHistory((prev) => {
       const next = undoRecipeHistory(prev);
       if (next !== prev && !recipesEqual(prev.present, next.present)) {
         bumpRevision();
+        // PM-012: keep takeover ref synced with restored recipe.straightenSource
+        userTookOverStraightenRef.current =
+          next.present.straightenSource === 'manual';
       }
       return next;
     });
@@ -465,10 +526,13 @@ export function App() {
   const handleRedo = useCallback(() => {
     if (activeTool === 'crop' || isExporting) return;
     setIsComparing(false);
+    autoApplyBlockedRef.current = true;
     setHistory((prev) => {
       const next = redoRecipeHistory(prev);
       if (next !== prev && !recipesEqual(prev.present, next.present)) {
         bumpRevision();
+        userTookOverStraightenRef.current =
+          next.present.straightenSource === 'manual';
       }
       return next;
     });
@@ -483,8 +547,11 @@ export function App() {
     if (activeTool === 'crop') {
       setActiveTool(lastNonCropTool);
     }
+    autoApplyBlockedRef.current = true;
     userDisabledStraightenRef.current = true;
     userDisabledExposureRef.current = true;
+    setPendingStraightenAllowed(false);
+    setPendingExposureAllowed(false);
     userTookOverStraightenRef.current = false;
     userTookOverExposureRef.current = false;
     setAutoAnalysis((a) =>
@@ -542,7 +609,9 @@ export function App() {
         activeTool !== 'crop' &&
         !pendingCropNav &&
         !pendingReplaceAction &&
-        !pendingAutoCropConfirm
+        !pendingAutoCropConfirm &&
+        !savePresetModal &&
+        !renamePresetModal
       ) {
         e.preventDefault();
         setIsComparing((prev) => !prev);
@@ -558,6 +627,8 @@ export function App() {
     pendingCropNav,
     pendingReplaceAction,
     pendingAutoCropConfirm,
+    savePresetModal,
+    renamePresetModal,
     handleUndo,
     handleRedo,
   ]);
@@ -574,7 +645,10 @@ export function App() {
     userTookOverExposureRef.current = false;
     userDisabledStraightenRef.current = false;
     userDisabledExposureRef.current = false;
+    autoApplyBlockedRef.current = false;
 
+    setPendingStraightenAllowed(true);
+    setPendingExposureAllowed(true);
     setAutoAnalysis(createPendingAutoAnalysis(decoded.id));
     setShowAutoDrawer(false);
     setPendingAutoCropConfirm(null);
@@ -589,9 +663,10 @@ export function App() {
           return;
         }
 
-        // If user already entered preview/result, started exporting, or is actively cropping,
-        // store as pending opt-in suggestion ONLY — never silently mutate what user sees or exports!
+        // PM-011: Once user has edited this photo, entered preview, exported, or is actively cropping,
+        // NEVER silently mutate the recipe even if user has since returned to the viewer!
         const inProtectedMode =
+          autoApplyBlockedRef.current ||
           viewRef.current !== 'viewer' ||
           isExportingRef.current ||
           activeToolRef.current === 'crop';
@@ -638,6 +713,9 @@ export function App() {
               straightenDeg: canApplyStraighten
                 ? result.straighten.suggestedDeg
                 : prev.present.straightenDeg,
+              straightenSource: canApplyStraighten
+                ? 'auto'
+                : prev.present.straightenSource,
               autoExposureEv: canApplyExposure
                 ? result.exposure.suggestedEv
                 : prev.present.autoExposureEv,
@@ -684,6 +762,7 @@ export function App() {
       commitChange((prev) => ({
         ...prev,
         straightenDeg: nextEnabled ? autoAnalysis.straighten.suggestedDeg : 0,
+        straightenSource: nextEnabled ? 'auto' : 'none',
       }));
     },
     [autoAnalysis, commitChange],
@@ -691,9 +770,16 @@ export function App() {
 
   const handleToggleAutoStraighten = useCallback(
     (nextEnabled: boolean) => {
-      if (!photo || !autoAnalysis || !autoAnalysis.straighten.recommended) return;
+      if (!autoAnalysis) return;
+      // PM-011: Allow pre-emptively disabling/re-enabling while analysis is still pending
+      if (autoAnalysis.status === 'pending') {
+        userDisabledStraightenRef.current = !nextEnabled;
+        setPendingStraightenAllowed(nextEnabled);
+        return;
+      }
+      if (!photo || !autoAnalysis.straighten.recommended) return;
 
-      // DESIGN.md: When user has a custom crop, preview framing impact before toggling auto straighten
+      // DESIGN.md + PM-016: When user has a custom crop, preview visual framing impact before toggling auto straighten
       if (!isFullCrop(recipe.crop)) {
         const beforePlan = computeOutputDimensions(
           photo.width,
@@ -703,6 +789,7 @@ export function App() {
         const candidateRecipe: EditRecipe = {
           ...recipe,
           straightenDeg: nextEnabled ? autoAnalysis.straighten.suggestedDeg : 0,
+          straightenSource: nextEnabled ? 'auto' : 'none',
         };
         const afterPlan = computeOutputDimensions(
           photo.width,
@@ -716,6 +803,7 @@ export function App() {
           beforeHeight: beforePlan.photoHeight,
           afterWidth: afterPlan.photoWidth,
           afterHeight: afterPlan.photoHeight,
+          candidateRecipe,
         });
         return;
       }
@@ -727,7 +815,14 @@ export function App() {
 
   const handleToggleAutoExposure = useCallback(
     (nextEnabled: boolean) => {
-      if (!autoAnalysis || !autoAnalysis.exposure.recommended) return;
+      if (!autoAnalysis) return;
+      // PM-011: Allow pre-emptively disabling/re-enabling exposure while analysis is still pending
+      if (autoAnalysis.status === 'pending') {
+        userDisabledExposureRef.current = !nextEnabled;
+        setPendingExposureAllowed(nextEnabled);
+        return;
+      }
+      if (!autoAnalysis.exposure.recommended) return;
       userDisabledExposureRef.current = !nextEnabled;
       setAutoAnalysis((a) =>
         a
@@ -801,6 +896,7 @@ export function App() {
         setLastSavedRevision(0);
         setActiveTool('filter');
         setLastNonCropTool('filter');
+        setIsFilterLibraryOpen(false);
         setCropDraft(null);
         setPendingCropNav(null);
         setPendingReplaceAction(null);
@@ -914,19 +1010,28 @@ export function App() {
     if (!action) return;
 
     if (draftHasChanges && cropDraft) {
-      if (Math.abs(cropDraft.straightenDeg - recipe.straightenDeg) > 1e-4) {
-        userTookOverStraightenRef.current = true;
+      const straightenChanged =
+        Math.abs(cropDraft.straightenDeg - recipe.straightenDeg) > 1e-4;
+      if (straightenChanged) {
+        userTookOverStraightenRef.current =
+          Math.abs(cropDraft.straightenDeg) >= 1e-4;
       }
       commitChange((prev) => ({
         ...prev,
         rotate90: cropDraft.rotate90,
         straightenDeg: cropDraft.straightenDeg,
+        straightenSource: straightenChanged
+          ? Math.abs(cropDraft.straightenDeg) < 1e-4
+            ? 'none'
+            : 'manual'
+          : prev.straightenSource,
         crop: { ...cropDraft.crop },
       }));
       setCropDraft(null);
       setActiveTool(lastNonCropTool);
     }
 
+    autoApplyBlockedRef.current = true;
     setAfterSaveReplace(action);
     setIsComparing(false);
     setExportOutcome(null);
@@ -1023,9 +1128,13 @@ export function App() {
       }
 
       if (tool === 'crop') {
+        setIsFilterLibraryOpen(false);
         setCropDraft(createDraftFromRecipe(photo, recipe));
         setActiveTool('crop');
       } else {
+        if (tool !== 'filter') {
+          setIsFilterLibraryOpen(false);
+        }
         setCropDraft(null);
         setActiveTool(tool);
         setLastNonCropTool(tool);
@@ -1042,6 +1151,8 @@ export function App() {
       setPendingCropNav({ type: 'preview' });
       return;
     }
+    autoApplyBlockedRef.current = true;
+    setIsFilterLibraryOpen(false);
     setCropDraft(null);
     if (activeTool === 'crop') {
       setActiveTool(lastNonCropTool);
@@ -1054,16 +1165,31 @@ export function App() {
 
   const commitCropDraftValues = useCallback(
     (draft: CropDraftState) => {
-      if (Math.abs(draft.straightenDeg - latestRecipeRef.current.straightenDeg) > 1e-4) {
-        userTookOverStraightenRef.current = true;
+      const straightenChanged =
+        Math.abs(draft.straightenDeg - latestRecipeRef.current.straightenDeg) >
+        1e-4;
+      if (straightenChanged) {
+        const isManual = Math.abs(draft.straightenDeg) >= 1e-4;
+        userTookOverStraightenRef.current = isManual;
         setAutoAnalysis((a) =>
-          a ? { ...a, userTookOverStraighten: true, straightenEnabled: false } : a,
+          a
+            ? {
+                ...a,
+                userTookOverStraighten: isManual,
+                straightenEnabled: false,
+              }
+            : a,
         );
       }
       commitChange((prev) => ({
         ...prev,
         rotate90: draft.rotate90,
         straightenDeg: draft.straightenDeg,
+        straightenSource: straightenChanged
+          ? Math.abs(draft.straightenDeg) < 1e-4
+            ? 'none'
+            : 'manual'
+          : prev.straightenSource,
         crop: { ...draft.crop },
       }));
     },
@@ -1357,6 +1483,183 @@ export function App() {
     [handleSliderTransientOrCommit],
   );
 
+  /* ---------------- M4-A Favorites & Personal Filters (R10 / T17-T18) ---------------- */
+
+  const handleToggleFavorite = useCallback((filterId: string) => {
+    if (filterId === 'original') return;
+    setFavorites((prev) => {
+      const exists = prev.includes(filterId);
+      const next = exists
+        ? prev.filter((id) => id !== filterId)
+        : [...prev, filterId];
+      const saveRes = saveFavorites(next);
+      if (!saveRes.ok && saveRes.error) {
+        setStyleStorageNotice(saveRes.error);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleOpenSavePreset = useCallback(() => {
+    setShowMoreMenu(false);
+    setShowAutoDrawer(false);
+    const defaultName =
+      recipe.filterId === 'original'
+        ? '我的调色'
+        : `${getFilterDefinition(recipe.filterId).name}微调`;
+    setSavePresetModal({
+      name: defaultName,
+      duplicatePreset: null,
+      error: null,
+    });
+  }, [recipe.filterId]);
+
+  const handleSubmitSavePreset = useCallback(
+    (overwriteExistingId?: string) => {
+      if (!savePresetModal) return;
+      const trimmed = savePresetModal.name.trim();
+      if (!trimmed) {
+        setSavePresetModal((m) =>
+          m ? { ...m, error: '请输入滤镜名称。', duplicatePreset: null } : m,
+        );
+        return;
+      }
+      if (trimmed.length > 24) {
+        setSavePresetModal((m) =>
+          m
+            ? {
+                ...m,
+                error: '名称请控制在 24 个字以内。',
+                duplicatePreset: null,
+              }
+            : m,
+        );
+        return;
+      }
+
+      const duplicate = findPresetByNormalizedName(personalFilters, trimmed);
+      if (duplicate && overwriteExistingId !== duplicate.id) {
+        setSavePresetModal((m) =>
+          m ? { ...m, duplicatePreset: duplicate, error: null } : m,
+        );
+        return;
+      }
+
+      const nextPreset = createPersonalFilterFromRecipe(
+        trimmed,
+        recipe,
+        overwriteExistingId,
+      );
+      const nextList = overwriteExistingId
+        ? personalFilters.map((p) =>
+            p.id === overwriteExistingId
+              ? { ...nextPreset, createdAt: p.createdAt }
+              : p,
+          )
+        : [nextPreset, ...personalFilters];
+
+      const saveRes = savePersonalFilters(nextList);
+      if (!saveRes.ok) {
+        setStyleStorageNotice(
+          saveRes.error ??
+            '保存「我的滤镜」到本机失败，当前编辑与内置滤镜不受影响。',
+        );
+        setSavePresetModal(null);
+        return;
+      }
+
+      setPersonalFilters(nextList);
+      setStyleStorageNotice(null);
+      setSavePresetModal(null);
+    },
+    [savePresetModal, personalFilters, recipe],
+  );
+
+  const handleApplyPersonalFilter = useCallback(
+    (preset: UserFilterPreset) => {
+      const { recipe: applied, missingBaseFilter } =
+        applyPersonalFilterToRecipe(latestRecipeRef.current, preset);
+      if (applied.adjustments.brightness !== 0) {
+        userTookOverExposureRef.current = true;
+      }
+      commitChange(() => applied);
+      if (missingBaseFilter) {
+        setStyleStorageNotice(
+          `「${preset.name}」引用的基础滤镜已缺失，已自动回退为原色并保留亮度/色温/鲜艳微调。`,
+        );
+      }
+    },
+    [commitChange],
+  );
+
+  const handleOpenRenamePreset = useCallback((preset: UserFilterPreset) => {
+    setRenamePresetModal({
+      preset,
+      name: preset.name,
+      error: null,
+    });
+  }, []);
+
+  const handleConfirmRenamePreset = useCallback(() => {
+    if (!renamePresetModal) return;
+    const trimmed = renamePresetModal.name.trim();
+    if (!trimmed) {
+      setRenamePresetModal((m) =>
+        m ? { ...m, error: '请输入新的滤镜名称。' } : m,
+      );
+      return;
+    }
+    if (trimmed.length > 24) {
+      setRenamePresetModal((m) =>
+        m ? { ...m, error: '名称请控制在 24 个字以内。' } : m,
+      );
+      return;
+    }
+    const duplicate = findPresetByNormalizedName(
+      personalFilters,
+      trimmed,
+      renamePresetModal.preset.id,
+    );
+    if (duplicate) {
+      setRenamePresetModal((m) =>
+        m ? { ...m, error: `已存在名为「${duplicate.name}」的个人滤镜。` } : m,
+      );
+      return;
+    }
+
+    const nextList = personalFilters.map((p) =>
+      p.id === renamePresetModal.preset.id
+        ? { ...p, name: trimmed, updatedAt: Date.now() }
+        : p,
+    );
+    const saveRes = savePersonalFilters(nextList);
+    if (!saveRes.ok) {
+      setStyleStorageNotice(
+        saveRes.error ?? '重命名保存失败，当前编辑与内置滤镜不受影响。',
+      );
+      setRenamePresetModal(null);
+      return;
+    }
+    setPersonalFilters(nextList);
+    setRenamePresetModal(null);
+  }, [renamePresetModal, personalFilters]);
+
+  const handleDeletePersonalFilter = useCallback(
+    (preset: UserFilterPreset) => {
+      // Strictly non-destructive to current photo recipe (T18)
+      const nextList = personalFilters.filter((p) => p.id !== preset.id);
+      const saveRes = savePersonalFilters(nextList);
+      if (!saveRes.ok) {
+        setStyleStorageNotice(
+          saveRes.error ?? '删除个人滤镜时写入本机存储失败，当前照片效果不受影响。',
+        );
+        return;
+      }
+      setPersonalFilters(nextList);
+    },
+    [personalFilters],
+  );
+
   /* ---------------- Output Dimensions & Export ---------------- */
 
   const plannedDimensions = useMemo(() => {
@@ -1408,6 +1711,7 @@ export function App() {
     }) => {
       if (!photo || isExportingRef.current) return;
 
+      autoApplyBlockedRef.current = true;
       const formatToUse = opts?.formatOverride ?? exportFormat;
       if (opts?.formatOverride && opts.formatOverride !== exportFormat) {
         setExportFormat(opts.formatOverride);
@@ -1769,6 +2073,28 @@ export function App() {
           </div>
         )}
 
+        {/* M4-A non-blocking localStorage / personal-filter notice */}
+        {styleStorageNotice && (
+          <div
+            className="pm-banner pm-banner--warn"
+            role="alert"
+            data-testid="style-storage-notice"
+          >
+            <div className="pm-banner-body">
+              <span className="pm-banner-title">滤镜存储提示</span>
+              <span>{styleStorageNotice}</span>
+            </div>
+            <button
+              type="button"
+              className="pm-banner-btn"
+              onClick={() => setStyleStorageNotice(null)}
+              data-testid="btn-dismiss-storage-notice"
+            >
+              知道了
+            </button>
+          </div>
+        )}
+
         {/* 1. Landing View */}
         {view === 'landing' && (
           <main className="pm-landing" data-testid="view-landing">
@@ -1848,6 +2174,8 @@ export function App() {
                 <AutoAdjustBar
                   analysis={autoAnalysis}
                   recipe={recipe}
+                  pendingStraightenAllowed={pendingStraightenAllowed}
+                  pendingExposureAllowed={pendingExposureAllowed}
                   disabled={isExporting}
                   isOpen={showAutoDrawer}
                   onToggleOpen={() => setShowAutoDrawer((prev) => !prev)}
@@ -1982,7 +2310,16 @@ export function App() {
                 <FilterPanel
                   photo={photo}
                   recipe={recipe}
+                  isLibraryOpen={isFilterLibraryOpen}
+                  favorites={favorites}
+                  personalFilters={personalFilters}
+                  onToggleLibrary={setIsFilterLibraryOpen}
                   onSelectFilter={handleSelectFilter}
+                  onToggleFavorite={handleToggleFavorite}
+                  onApplyPersonalFilter={handleApplyPersonalFilter}
+                  onOpenSavePreset={handleOpenSavePreset}
+                  onRenamePersonalFilter={handleOpenRenamePreset}
+                  onDeletePersonalFilter={handleDeletePersonalFilter}
                   onIntensityDragStart={handleSliderDragStart}
                   onIntensityChange={handleFilterIntensityChange}
                   onIntensityDragEnd={handleSliderDragEnd}
@@ -2014,6 +2351,7 @@ export function App() {
                   onChangeAdjustment={handleAdjustmentChange}
                   onDragEnd={handleSliderDragEnd}
                   onResetAdjustment={handleResetAdjustment}
+                  onOpenSavePreset={handleOpenSavePreset}
                 />
               )}
 
@@ -2659,8 +2997,8 @@ export function App() {
         </div>
       )}
 
-      {/* M3 Auto-Straighten Crop Framing Impact Confirm Dialog */}
-      {pendingAutoCropConfirm && (
+      {/* M3 Auto-Straighten Crop Framing Impact Confirm Dialog (PM-016 visual before/after preview) */}
+      {pendingAutoCropConfirm && photo && (
         <div
           className="pm-overlay"
           role="dialog"
@@ -2668,12 +3006,48 @@ export function App() {
           aria-label="取景范围变化确认"
           data-testid="auto-straighten-crop-dialog"
         >
-          <div className="pm-overlay-card pm-guard-card">
+          <div className="pm-overlay-card pm-guard-card pm-crop-impact-card">
             <h2 className="pm-overlay-title">
               {pendingAutoCropConfirm.nextEnabled
                 ? '开启自动摆正将改变当前取景'
                 : '关闭自动摆正将改变当前取景'}
             </h2>
+            <div className="pm-crop-impact-previews">
+              <div
+                className="pm-crop-impact-pane"
+                data-testid="auto-crop-preview-before"
+              >
+                <div className="pm-crop-impact-thumb">
+                  <PhotoCanvas
+                    photo={photo}
+                    recipe={recipe}
+                    flatCorners
+                    ariaLabel="切换前取景预览"
+                  />
+                </div>
+                <span className="pm-crop-impact-label">
+                  当前 · {pendingAutoCropConfirm.beforeWidth}×
+                  {pendingAutoCropConfirm.beforeHeight}
+                </span>
+              </div>
+              <div
+                className="pm-crop-impact-pane"
+                data-testid="auto-crop-preview-after"
+              >
+                <div className="pm-crop-impact-thumb">
+                  <PhotoCanvas
+                    photo={photo}
+                    recipe={pendingAutoCropConfirm.candidateRecipe}
+                    flatCorners
+                    ariaLabel="切换后取景预览"
+                  />
+                </div>
+                <span className="pm-crop-impact-label pm-crop-impact-label--after">
+                  切换后 · {pendingAutoCropConfirm.afterWidth}×
+                  {pendingAutoCropConfirm.afterHeight}
+                </span>
+              </div>
+            </div>
             <p className="pm-overlay-sub">
               当前照片包含自定义裁剪，切换自动摆正会使裁后画面尺寸从{' '}
               {pendingAutoCropConfirm.beforeWidth} ×{' '}
@@ -2699,6 +3073,162 @@ export function App() {
                 className="pm-btn-ghost"
                 onClick={() => setPendingAutoCropConfirm(null)}
                 data-testid="btn-auto-crop-cancel"
+              >
+                取消
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* M4-A Save Personal Filter Dialog (T18) */}
+      {savePresetModal && (
+        <div
+          className="pm-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="保存为我的滤镜"
+          data-testid="save-preset-dialog"
+        >
+          <div className="pm-overlay-card pm-guard-card">
+            <h2 className="pm-overlay-title">保存为我的滤镜</h2>
+            <p className="pm-overlay-sub">
+              仅保存当前内置滤镜（{activeFilterName}
+              {recipe.filterId === 'original'
+                ? ''
+                : ` ${recipe.filterIntensity}%`}
+              ）与亮度/色温/鲜艳微调，不保存裁剪、旋转、自动修正与边框。
+            </p>
+            <input
+              type="text"
+              className="pm-text-input"
+              maxLength={24}
+              placeholder="给这个风格起个名字，如：海边清透"
+              value={savePresetModal.name}
+              onChange={(e) =>
+                setSavePresetModal({
+                  name: e.currentTarget.value,
+                  duplicatePreset: null,
+                  error: null,
+                })
+              }
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleSubmitSavePreset();
+                }
+              }}
+              autoFocus
+              data-testid="input-preset-name"
+            />
+            {savePresetModal.error && (
+              <div
+                className="pm-modal-error"
+                role="alert"
+                data-testid="save-preset-error"
+              >
+                {savePresetModal.error}
+              </div>
+            )}
+            {savePresetModal.duplicatePreset && (
+              <div
+                className="pm-modal-warn"
+                role="alert"
+                data-testid="save-preset-duplicate-warning"
+              >
+                已存在同名滤镜「{savePresetModal.duplicatePreset.name}
+                」。你可以修改上方名称，或直接覆盖已有滤镜。
+              </div>
+            )}
+            <div className="pm-guard-actions">
+              {savePresetModal.duplicatePreset ? (
+                <button
+                  type="button"
+                  className="pm-cta-pill pm-cta-pill--lg"
+                  onClick={() =>
+                    handleSubmitSavePreset(savePresetModal.duplicatePreset?.id)
+                  }
+                  data-testid="btn-overwrite-preset"
+                >
+                  覆盖同名滤镜
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="pm-cta-pill pm-cta-pill--lg"
+                  onClick={() => handleSubmitSavePreset()}
+                  data-testid="btn-confirm-save-preset"
+                >
+                  保存
+                </button>
+              )}
+              <button
+                type="button"
+                className="pm-btn-ghost"
+                onClick={() => setSavePresetModal(null)}
+                data-testid="btn-cancel-save-preset"
+              >
+                取消
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* M4-A Rename Personal Filter Dialog (T18) */}
+      {renamePresetModal && (
+        <div
+          className="pm-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="重命名我的滤镜"
+          data-testid="rename-preset-dialog"
+        >
+          <div className="pm-overlay-card pm-guard-card">
+            <h2 className="pm-overlay-title">重命名我的滤镜</h2>
+            <input
+              type="text"
+              className="pm-text-input"
+              maxLength={24}
+              value={renamePresetModal.name}
+              onChange={(e) => {
+                const nextName = e.currentTarget.value;
+                setRenamePresetModal((m) =>
+                  m ? { ...m, name: nextName, error: null } : m,
+                );
+              }}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  handleConfirmRenamePreset();
+                }
+              }}
+              autoFocus
+              data-testid="input-rename-preset"
+            />
+            {renamePresetModal.error && (
+              <div
+                className="pm-modal-error"
+                role="alert"
+                data-testid="rename-preset-error"
+              >
+                {renamePresetModal.error}
+              </div>
+            )}
+            <div className="pm-guard-actions">
+              <button
+                type="button"
+                className="pm-cta-pill pm-cta-pill--lg"
+                onClick={handleConfirmRenamePreset}
+                data-testid="btn-confirm-rename-preset"
+              >
+                确认重命名
+              </button>
+              <button
+                type="button"
+                className="pm-btn-ghost"
+                onClick={() => setRenamePresetModal(null)}
+                data-testid="btn-cancel-rename-preset"
               >
                 取消
               </button>

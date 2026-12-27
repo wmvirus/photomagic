@@ -75,6 +75,8 @@ export interface EditRecipe {
   version: 1;
   rotate90: 0 | 1 | 2 | 3;
   straightenDeg: number;
+  /** PM-012: Stored inside EditRecipe so Undo/Redo/Reset keep auto vs manual source strictly synchronized. */
+  straightenSource: 'none' | 'auto' | 'manual';
   autoExposureEv: number;
   crop: NormalizedCropRect;
   filterId: string;
@@ -96,6 +98,7 @@ export function createDefaultRecipe(): EditRecipe {
     version: 1,
     rotate90: 0,
     straightenDeg: 0,
+    straightenSource: 'none',
     autoExposureEv: 0,
     crop: { left: 0, top: 0, width: 1, height: 1 },
     filterId: 'original',

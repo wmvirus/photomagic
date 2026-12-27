@@ -1,0 +1,412 @@
+{
+  "browser": "160.0.8195.45",
+  "square-sea": {
+    "draft": "取景 861 × 860 px · 摆正 -2.0°",
+    "crop": {
+      "summary": "摆正 -2.0°",
+      "dims": "861 × 860",
+      "undo": true,
+      "canvas": [
+        861,
+        860,
+        141.82
+      ]
+    }
+  },
+  "square-dual": {
+    "draft": "取景 863 × 862 px · 摆正 -1.9°",
+    "crop": {
+      "summary": "摆正 -1.9° · 提亮 +0.5 EV",
+      "dims": "863 × 862",
+      "undo": true,
+      "canvas": [
+        863,
+        862,
+        119.81
+      ]
+    }
+  },
+  "square-building": {
+    "draft": "取景 861 × 860 px · 摆正 +2.0°",
+    "crop": {
+      "summary": "摆正 +2.0°",
+      "dims": "861 × 860",
+      "undo": true,
+      "canvas": [
+        861,
+        860,
+        150.28
+      ]
+    }
+  },
+  "confirmed-save-late": {
+    "saved": "副本已写入所选位置",
+    "file": [
+      1200,
+      900
+    ],
+    "before": {
+      "summary": "正在分析基础修正…",
+      "dims": "1200 × 900",
+      "undo": true,
+      "canvas": [
+        1200,
+        900,
+        89.39
+      ]
+    },
+    "after": {
+      "summary": "摆正 -1.9° · 提亮 +0.5 EV",
+      "dims": "1149 × 862",
+      "undo": true,
+      "canvas": [
+        1149,
+        862,
+        117.79
+      ]
+    },
+    "guard": false,
+    "next": {
+      "summary": "基础修正：保留原图",
+      "dims": "1200 × 1600",
+      "undo": false,
+      "canvas": [
+        1200,
+        1600,
+        214.47
+      ]
+    }
+  },
+  "only-s3_sea_cw2.jpg": {
+    "before": {
+      "summary": "正在分析基础修正…",
+      "dims": "1200 × 900",
+      "undo": false,
+      "canvas": [
+        1200,
+        900,
+        141.42
+      ]
+    },
+    "after": {
+      "summary": "摆正 -2.0°",
+      "dims": "1147 × 860",
+      "undo": false,
+      "canvas": [
+        1147,
+        860,
+        141.96
+      ]
+    }
+  },
+  "only-s5_daylight_underexposed.jpg": {
+    "before": {
+      "summary": "正在分析基础修正…",
+      "dims": "1200 × 900",
+      "undo": false,
+      "canvas": [
+        1200,
+        900,
+        89.25
+      ]
+    },
+    "after": {
+      "summary": "提亮 +0.3 EV",
+      "dims": "1200 × 900",
+      "undo": false,
+      "canvas": [
+        1200,
+        900,
+        104.94
+      ]
+    }
+  },
+  "compare-ridge": {
+    "on": {
+      "summary": "摆正 -1.8°",
+      "dims": "1152 × 864",
+      "undo": false,
+      "canvas": [
+        1152,
+        864,
+        136.7
+      ]
+    },
+    "off": {
+      "summary": "基础修正：保留原图",
+      "dims": "1200 × 900",
+      "undo": true,
+      "canvas": [
+        1200,
+        900,
+        136.86
+      ]
+    }
+  },
+  "compare-road": {
+    "on": {
+      "summary": "摆正 -2.0° · 提亮 +0.3 EV",
+      "dims": "1147 × 860",
+      "undo": false,
+      "canvas": [
+        1147,
+        860,
+        144.04
+      ]
+    },
+    "off": {
+      "summary": "提亮 +0.3 EV",
+      "dims": "1200 × 900",
+      "undo": true,
+      "canvas": [
+        1200,
+        900,
+        144.15
+      ]
+    }
+  },
+  "compare-night": {
+    "on": {
+      "summary": "提亮 +0.5 EV",
+      "dims": "1200 × 900",
+      "undo": false,
+      "canvas": [
+        1200,
+        900,
+        81.69
+      ]
+    },
+    "off": {
+      "summary": "基础修正：保留原图",
+      "dims": "1200 × 900",
+      "undo": true,
+      "canvas": [
+        1200,
+        900,
+        55.59
+      ]
+    }
+  },
+  "compare-dusk": {
+    "on": {
+      "summary": "提亮 +0.2 EV",
+      "dims": "1200 × 900",
+      "undo": false,
+      "canvas": [
+        1200,
+        900,
+        90.89
+      ]
+    },
+    "off": {
+      "summary": "基础修正：保留原图",
+      "dims": "1200 × 900",
+      "undo": true,
+      "canvas": [
+        1200,
+        900,
+        81.01
+      ]
+    }
+  },
+  "drawer-320": {
+    "height": 568,
+    "positions": {
+      "auto-adjust-drawer": [
+        16,
+        50,
+        288,
+        232,
+        "auto-straighten-detail"
+      ],
+      "toggle-auto-straighten": [
+        245,
+        154,
+        44,
+        26,
+        "toggle-auto-straighten"
+      ],
+      "toggle-auto-exposure": [
+        245,
+        229,
+        44,
+        26,
+        "toggle-auto-exposure"
+      ],
+      "auto-summary-pill": [
+        81,
+        288,
+        158,
+        28,
+        "auto-summary-pill"
+      ],
+      "tool-frame": [
+        236,
+        508,
+        70,
+        47,
+        "tool-frame"
+      ]
+    }
+  },
+  "drawer-375": {
+    "height": 667,
+    "positions": {
+      "auto-adjust-drawer": [
+        16,
+        142,
+        343,
+        214,
+        "auto-straighten-detail"
+      ],
+      "toggle-auto-straighten": [
+        300,
+        228,
+        44,
+        26,
+        "toggle-auto-straighten"
+      ],
+      "toggle-auto-exposure": [
+        300,
+        303,
+        44,
+        26,
+        "toggle-auto-exposure"
+      ],
+      "auto-summary-pill": [
+        108,
+        362,
+        158,
+        28,
+        "auto-summary-pill"
+      ],
+      "tool-frame": [
+        273,
+        600,
+        80,
+        51,
+        "tool-frame"
+      ]
+    }
+  },
+  "drawer-390": {
+    "height": 844,
+    "positions": {
+      "auto-adjust-drawer": [
+        20,
+        315,
+        350,
+        214,
+        "auto-straighten-detail"
+      ],
+      "toggle-auto-straighten": [
+        311,
+        401,
+        44,
+        26,
+        "toggle-auto-straighten"
+      ],
+      "toggle-auto-exposure": [
+        311,
+        476,
+        44,
+        26,
+        "toggle-auto-exposure"
+      ],
+      "auto-summary-pill": [
+        116,
+        535,
+        158,
+        28,
+        "auto-summary-pill"
+      ],
+      "tool-frame": [
+        285,
+        777,
+        84,
+        51,
+        "tool-frame"
+      ]
+    }
+  },
+  "drawer-768": {
+    "height": 375,
+    "positions": {
+      "auto-adjust-drawer": [
+        51,
+        96,
+        350,
+        214,
+        "auto-straighten-detail"
+      ],
+      "toggle-auto-straighten": [
+        342,
+        182,
+        44,
+        26,
+        "toggle-auto-straighten"
+      ],
+      "toggle-auto-exposure": [
+        342,
+        257,
+        44,
+        26,
+        "toggle-auto-exposure"
+      ],
+      "auto-summary-pill": [
+        147,
+        316,
+        158,
+        28,
+        "auto-summary-pill"
+      ],
+      "tool-frame": [
+        677,
+        302,
+        69,
+        51,
+        "tool-frame"
+      ]
+    }
+  },
+  "drawer-844": {
+    "height": 390,
+    "positions": {
+      "auto-adjust-drawer": [
+        55,
+        82,
+        350,
+        214,
+        "auto-straighten-detail"
+      ],
+      "toggle-auto-straighten": [
+        346,
+        168,
+        44,
+        26,
+        "toggle-auto-straighten"
+      ],
+      "toggle-auto-exposure": [
+        346,
+        243,
+        44,
+        26,
+        "toggle-auto-exposure"
+      ],
+      "auto-summary-pill": [
+        151,
+        302,
+        158,
+        28,
+        "auto-summary-pill"
+      ],
+      "tool-frame": [
+        730,
+        298,
+        76,
+        51,
+        "tool-frame"
+      ]
+    }
+  }
+}

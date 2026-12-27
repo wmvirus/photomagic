@@ -1,0 +1,243 @@
+{
+  "browser": "160.0.8195.45",
+  "retry": {
+    "plans": [
+      [
+        800,
+        600
+      ],
+      [
+        600,
+        450
+      ]
+    ],
+    "labels": [
+      [
+        "降尺寸导出（600 × 450）"
+      ],
+      []
+    ]
+  },
+  "alpha252": {
+    "rgba": [
+      76,
+      106,
+      116,
+      252
+    ],
+    "hasOption": true,
+    "display": "原色 · 无框 · JPEG 95%"
+  },
+  "onepixel": {
+    "rgba": [
+      64,
+      115,
+      97,
+      212
+    ],
+    "hasOption": true,
+    "display": "原色 · 无框 · JPEG 95%"
+  },
+  "line": {
+    "rgba": [
+      65,
+      117,
+      97,
+      152
+    ],
+    "hasOption": true,
+    "display": "原色 · 无框 · JPEG 95%"
+  },
+  "alpha249": {
+    "rgba": [
+      76,
+      107,
+      116,
+      249
+    ],
+    "hasOption": true,
+    "display": "原色 · 无框 · JPEG 95%"
+  },
+  "cancel-replace": {
+    "initial": "取景 1200 × 1200 px",
+    "onCancel": {
+      "dims": [],
+      "view": [
+        "view-result"
+      ],
+      "guard": false,
+      "undo": null,
+      "intensity": [],
+      "headline": [
+        "已取消保存"
+      ]
+    },
+    "back": {
+      "dims": [
+        "1200 × 1200"
+      ],
+      "view": [
+        "view-viewer"
+      ],
+      "guard": false,
+      "undo": true,
+      "intensity": [
+        "100%"
+      ],
+      "headline": []
+    },
+    "restored": "取景 1200 × 1200 px",
+    "after": {
+      "dims": [
+        "1200 × 1200"
+      ],
+      "view": [
+        "view-viewer"
+      ],
+      "guard": true,
+      "undo": true,
+      "intensity": [
+        "100%"
+      ],
+      "headline": []
+    }
+  },
+  "blocked-download-drop": {
+    "before": {
+      "dims": [
+        "1600 × 1200"
+      ],
+      "view": [
+        "view-viewer"
+      ],
+      "guard": false,
+      "undo": true,
+      "intensity": [
+        "100%"
+      ],
+      "headline": []
+    },
+    "tries": [
+      "s1_landscape_PhotoMagic_001.jpg"
+    ],
+    "downloads": 0,
+    "end": {
+      "dims": [],
+      "view": [
+        "view-result"
+      ],
+      "guard": false,
+      "undo": null,
+      "intensity": [],
+      "headline": [
+        "已生成副本并交由浏览器下载"
+      ]
+    },
+    "pick": null,
+    "guard": null
+  },
+  "blocked-download-menu": {
+    "before": {
+      "dims": [
+        "1600 × 1200"
+      ],
+      "view": [
+        "view-viewer"
+      ],
+      "guard": false,
+      "undo": true,
+      "intensity": [
+        "100%"
+      ],
+      "headline": []
+    },
+    "tries": [
+      "s1_landscape_PhotoMagic_001.jpg"
+    ],
+    "downloads": 0,
+    "end": {
+      "dims": [],
+      "view": [
+        "view-result"
+      ],
+      "guard": false,
+      "undo": null,
+      "intensity": [],
+      "headline": [
+        "已生成副本并交由浏览器下载"
+      ]
+    },
+    "pick": null,
+    "guard": true
+  },
+  "handles-390": {
+    "box": {
+      "x": 36,
+      "y": 183.25,
+      "width": 318,
+      "height": 238.5
+    },
+    "br": {
+      "x": 335,
+      "y": 402.75,
+      "width": 44,
+      "height": 44
+    },
+    "vis": {
+      "x": 341,
+      "y": 408.75,
+      "width": 14,
+      "height": 14
+    },
+    "before": "取景 4000 × 3000 px",
+    "tests": [
+      {
+        "x": 345,
+        "y": 420.75,
+        "hit": "crop-handle-br",
+        "dims": "取景 3308 × 2308 px"
+      },
+      {
+        "x": 353,
+        "y": 420.75,
+        "hit": "photo-canvas",
+        "dims": "取景 3308 × 2308 px"
+      }
+    ]
+  },
+  "handles-320": {
+    "box": {
+      "x": 26,
+      "y": 76.5,
+      "width": 268,
+      "height": 201
+    },
+    "br": {
+      "x": 275,
+      "y": 258.5,
+      "width": 44,
+      "height": 44
+    },
+    "vis": {
+      "x": 281,
+      "y": 264.5,
+      "width": 14,
+      "height": 14
+    },
+    "before": "取景 4000 × 3000 px",
+    "tests": [
+      {
+        "x": 285,
+        "y": 276.5,
+        "hit": "crop-handle-br",
+        "dims": "取景 3179 × 2179 px"
+      },
+      {
+        "x": 293,
+        "y": 276.5,
+        "hit": "photo-canvas",
+        "dims": "取景 3179 × 2179 px"
+      }
+    ]
+  }
+}

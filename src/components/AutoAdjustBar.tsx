@@ -4,6 +4,9 @@ import type { AutoAnalysisResult, EditRecipe } from '../types/photo';
 interface AutoAdjustBarProps {
   analysis: AutoAnalysisResult | null;
   recipe: EditRecipe;
+  /** Pre-emptive user toggles while analysis is still pending (PM-011 / T16) */
+  pendingStraightenAllowed: boolean;
+  pendingExposureAllowed: boolean;
   disabled?: boolean;
   isOpen: boolean;
   onToggleOpen: () => void;
@@ -25,6 +28,8 @@ function formatEv(ev: number): string {
 export function AutoAdjustBar({
   analysis,
   recipe,
+  pendingStraightenAllowed,
+  pendingExposureAllowed,
   disabled = false,
   isOpen,
   onToggleOpen,
@@ -54,33 +59,40 @@ export function AutoAdjustBar({
 
   if (!analysis) return null;
 
-  const isStraightenOn =
-    analysis.status === 'ready' &&
-    analysis.straighten.recommended &&
-    !analysis.userTookOverStraighten &&
-    Math.abs(recipe.straightenDeg - analysis.straighten.suggestedDeg) < 0.05;
+  const isPending = analysis.status === 'pending';
 
-  const isExposureOn =
-    analysis.status === 'ready' &&
-    analysis.exposure.recommended &&
-    Math.abs(recipe.autoExposureEv - analysis.exposure.suggestedEv) < 0.02;
+  // PM-012: Strictly derive active/manual state from recipe.straightenSource & recipe.autoExposureEv
+  // so Undo, Redo, and Reset NEVER desynchronize the summary or toggles from actual pixels/export!
+  const isStraightenManual = recipe.straightenSource === 'manual';
+  const isStraightenOn = isPending
+    ? pendingStraightenAllowed
+    : analysis.status === 'ready' &&
+      analysis.straighten.recommended &&
+      recipe.straightenSource === 'auto' &&
+      Math.abs(recipe.straightenDeg - analysis.straighten.suggestedDeg) < 0.05;
+
+  const isExposureOn = isPending
+    ? pendingExposureAllowed
+    : analysis.status === 'ready' &&
+      analysis.exposure.recommended &&
+      Math.abs(recipe.autoExposureEv - analysis.exposure.suggestedEv) < 0.02;
 
   const hasAnyRecommended =
     analysis.status === 'ready' &&
     (analysis.straighten.recommended || analysis.exposure.recommended);
 
   const appliedParts: string[] = [];
-  if (isStraightenOn) {
+  if (!isPending && isStraightenOn) {
     appliedParts.push(`摆正 ${formatDeg(analysis.straighten.suggestedDeg)}`);
   }
-  if (isExposureOn) {
+  if (!isPending && isExposureOn) {
     const label = analysis.exposure.suggestedEv > 0 ? '提亮' : '压暗';
     appliedParts.push(`${label} ${formatEv(analysis.exposure.suggestedEv)}`);
   }
 
   let summaryText: string;
   let statusClass = '';
-  if (analysis.status === 'pending') {
+  if (isPending) {
     summaryText = '正在分析基础修正…';
     statusClass = ' pm-auto-pill--pending';
   } else if (analysis.status === 'failed') {
@@ -98,10 +110,11 @@ export function AutoAdjustBar({
 
   return (
     <div className="pm-auto-bar-wrap" ref={wrapRef}>
+      {/* PM-011: Keep summary button clickable even while pending so user can turn off exposure/straighten mid-analysis */}
       <button
         type="button"
         className={`pm-auto-pill${statusClass}`}
-        disabled={disabled || analysis.status === 'pending'}
+        disabled={disabled}
         aria-expanded={isOpen}
         onClick={onToggleOpen}
         data-testid="auto-summary-pill"
@@ -109,14 +122,12 @@ export function AutoAdjustBar({
       >
         <span className="pm-auto-dot" aria-hidden="true" />
         <span className="pm-auto-pill-text">{summaryText}</span>
-        {analysis.status !== 'pending' && (
-          <span className="pm-auto-chevron" aria-hidden="true">
-            {isOpen ? '▴' : '▾'}
-          </span>
-        )}
+        <span className="pm-auto-chevron" aria-hidden="true">
+          {isOpen ? '▴' : '▾'}
+        </span>
       </button>
 
-      {isOpen && analysis.status !== 'pending' && (
+      {isOpen && (
         <section
           className="pm-auto-drawer"
           aria-label="基础自动修正选项"
@@ -132,12 +143,18 @@ export function AutoAdjustBar({
             </div>
           ) : (
             <>
-              {analysis.pendingSuggestionOnly && hasAnyRecommended && (
+              {isPending && (
+                <div className="pm-auto-pending-hint" data-testid="auto-pending-wait-hint">
+                  分析进行中，可提前关闭任一项，完成后不会自动启用。
+                </div>
+              )}
+
+              {!isPending && analysis.pendingSuggestionOnly && hasAnyRecommended && (
                 <div
                   className="pm-auto-pending-hint"
                   data-testid="auto-pending-hint"
                 >
-                  分析结果返回时你已进入其他操作，未自动改动当前画面；如需采用，可手动打开下方开关。
+                  你已操作过本张照片，未自动改图；可按需手动开启。
                 </div>
               )}
 
@@ -146,7 +163,7 @@ export function AutoAdjustBar({
                 <div className="pm-auto-row-info">
                   <div className="pm-auto-item-title">
                     <span>轻微摆正</span>
-                    {analysis.straighten.recommended && (
+                    {!isPending && analysis.straighten.recommended && (
                       <span
                         className="pm-auto-val-tag"
                         data-testid="auto-straighten-val"
@@ -154,15 +171,24 @@ export function AutoAdjustBar({
                         {formatDeg(analysis.straighten.suggestedDeg)}
                       </span>
                     )}
-                    {analysis.userTookOverStraighten && (
-                      <span className="pm-auto-takeover-tag">已手动接管</span>
+                    {!isPending && isStraightenManual && (
+                      <span
+                        className="pm-auto-takeover-tag"
+                        data-testid="auto-straighten-takeover"
+                      >
+                        已手动接管
+                      </span>
                     )}
                   </div>
                   <div
                     className="pm-auto-item-desc"
                     data-testid="auto-straighten-detail"
                   >
-                    {analysis.straighten.detail}
+                    {isPending
+                      ? pendingStraightenAllowed
+                        ? '分析中，完成后按保守阈值应用'
+                        : '已关闭，分析完成后将保持原角度'
+                      : analysis.straighten.detail}
                   </div>
                 </div>
                 <button
@@ -170,7 +196,7 @@ export function AutoAdjustBar({
                   role="switch"
                   aria-checked={isStraightenOn}
                   aria-label="开关自动轻微摆正"
-                  disabled={!analysis.straighten.recommended}
+                  disabled={!isPending && !analysis.straighten.recommended}
                   className={`pm-switch${isStraightenOn ? ' pm-switch--on' : ''}`}
                   onClick={() => onToggleStraighten(!isStraightenOn)}
                   data-testid="toggle-auto-straighten"
@@ -184,7 +210,7 @@ export function AutoAdjustBar({
                 <div className="pm-auto-row-info">
                   <div className="pm-auto-item-title">
                     <span>曝光优化</span>
-                    {analysis.exposure.recommended && (
+                    {!isPending && analysis.exposure.recommended && (
                       <span
                         className="pm-auto-val-tag"
                         data-testid="auto-exposure-val"
@@ -192,15 +218,21 @@ export function AutoAdjustBar({
                         {formatEv(analysis.exposure.suggestedEv)}
                       </span>
                     )}
-                    {analysis.userTookOverExposure && !isExposureOn && (
-                      <span className="pm-auto-takeover-tag">手调优先</span>
-                    )}
+                    {!isPending &&
+                      recipe.adjustments.brightness !== 0 &&
+                      !isExposureOn && (
+                        <span className="pm-auto-takeover-tag">手调优先</span>
+                      )}
                   </div>
                   <div
                     className="pm-auto-item-desc"
                     data-testid="auto-exposure-detail"
                   >
-                    {analysis.exposure.detail}
+                    {isPending
+                      ? pendingExposureAllowed
+                        ? '分析中，完成后按保守阈值应用'
+                        : '已关闭，分析完成后将保留原明暗'
+                      : analysis.exposure.detail}
                   </div>
                 </div>
                 <button
@@ -208,7 +240,7 @@ export function AutoAdjustBar({
                   role="switch"
                   aria-checked={isExposureOn}
                   aria-label="开关自动曝光优化"
-                  disabled={!analysis.exposure.recommended}
+                  disabled={!isPending && !analysis.exposure.recommended}
                   className={`pm-switch${isExposureOn ? ' pm-switch--on' : ''}`}
                   onClick={() => onToggleExposure(!isExposureOn)}
                   data-testid="toggle-auto-exposure"

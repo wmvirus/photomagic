@@ -6,7 +6,7 @@ import type {
 } from '../types/photo';
 import { clamp, computeSafeInscribedScale } from './geometry';
 
-export const AUTO_ANALYSIS_VERSION = 1;
+export const AUTO_ANALYSIS_VERSION = 2;
 export const AUTO_STRAIGHTEN_MIN_DEG = 0.4;
 export const AUTO_STRAIGHTEN_MAX_DEG = 3.0;
 export const AUTO_STRAIGHTEN_MIN_RETAINED_AREA = 0.9;
@@ -40,14 +40,16 @@ function searchLinePeak(
   stepDeg: number,
   angleToleranceDeg: number,
   minSpanRatio: number,
+  rhoStep = 1,
 ): LinePeakResult {
   const dim = isVertical ? height : width;
   const perpDim = isVertical ? width : height;
-  const maxRho = Math.ceil(Math.hypot(width, height)) + 4;
+  const cx = width * 0.5;
+  const cy = height * 0.5;
+  const maxRho = Math.ceil(Math.hypot(width, height) / rhoStep) + 4;
   const rhoOffset = maxRho;
   const binCount = maxRho * 2 + 2;
 
-  // Reusable typed arrays for fast zero-GC Hough scoring
   const sumMag = new Float32Array(binCount);
   const minPos = new Int16Array(binCount);
   const maxPos = new Int16Array(binCount);
@@ -57,6 +59,7 @@ function searchLinePeak(
   let bestScore = 0;
   let bestSpan = 0;
   let bestLineCount = 0;
+  const angleList: number[] = [];
   const allScores: number[] = [];
 
   for (let deg = minDeg; deg <= maxDeg + 1e-6; deg += stepDeg) {
@@ -76,11 +79,12 @@ function searchLinePeak(
       }
       if (Math.abs(relDeg) > angleToleranceDeg) continue;
 
-      // Project onto rho (grouped in 2px buckets for slight antialiasing tolerance)
+      const rx = p.x - cx;
+      const ry = p.y - cy;
       const rhoVal = isVertical
-        ? p.x * cos + p.y * sin
-        : p.y * cos - p.x * sin;
-      const bin = Math.round(rhoVal / 2) + rhoOffset;
+        ? rx * cos + ry * sin
+        : ry * cos - rx * sin;
+      const bin = Math.round(rhoVal / rhoStep) + rhoOffset;
       if (bin < 0 || bin >= binCount) continue;
 
       const pos = isVertical ? p.y : p.x;
@@ -95,7 +99,6 @@ function searchLinePeak(
       sumMag[bin] += p.mag;
     }
 
-    // Score only coherent long lines spanning at least minSpanRatio of the axis
     let angleScore = 0;
     let angleMaxSpan = 0;
     let qualifiedLines = 0;
@@ -103,7 +106,6 @@ function searchLinePeak(
       const bin = touched[t];
       const spanRatio = (maxPos[bin] - minPos[bin]) / Math.max(1, dim);
       if (spanRatio >= minSpanRatio) {
-        // Weight by span^1.5 so long straight horizons/walls beat short fragmented edges
         angleScore += sumMag[bin] * Math.pow(spanRatio, 1.5);
         if (spanRatio > angleMaxSpan) angleMaxSpan = spanRatio;
         qualifiedLines += 1;
@@ -111,6 +113,7 @@ function searchLinePeak(
       sumMag[bin] = 0;
     }
 
+    angleList.push(deg);
     allScores.push(angleScore);
     if (angleScore > bestScore) {
       bestScore = angleScore;
@@ -120,11 +123,28 @@ function searchLinePeak(
     }
   }
 
+  // Refine peak angle using centroid of near-peak plateau (>= 98% of bestScore within +-1.2° of peak)
+  // Eliminates leftmost-tie bias on short vertical posts and improves fractional-degree accuracy.
+  if (bestScore > 0) {
+    let wSum = 0;
+    let aSum = 0;
+    const cutoff = bestScore * 0.98;
+    for (let k = 0; k < allScores.length; k++) {
+      if (allScores[k] >= cutoff && Math.abs(angleList[k] - bestAngle) <= 1.2) {
+        wSum += allScores[k];
+        aSum += angleList[k] * allScores[k];
+      }
+    }
+    if (wSum > 0) {
+      bestAngle = aSum / wSum;
+    }
+  }
+
   let sharpness = 0;
   if (bestScore > 0 && allScores.length > 2) {
     const sorted = [...allScores].sort((a, b) => a - b);
     const median = sorted[Math.floor(sorted.length / 2)];
-    sharpness = median > 0 ? bestScore / median : bestScore > perpDim * 4 ? 10 : 0;
+    sharpness = median > 0 ? bestScore / median : bestScore > perpDim * 3 ? 10 : 0;
   }
 
   return {
@@ -137,7 +157,7 @@ function searchLinePeak(
 }
 
 /**
- * Conservative automatic straighten analyzer (R09 / T14 / T15).
+ * Conservative automatic straighten analyzer (R09 / T14 / T15 / PM-013).
  * Sign convention (docs/ENGINEERING.md §3): clockwise is positive.
  * If an image is tilted +2° CW, detected edge tilt is +2°, and suggested correction is -2.0° (CCW).
  */
@@ -163,14 +183,33 @@ export function analyzeStraightenFromRgba(
     return skip('low-confidence', '图像分辨率过小，跳过自动摆正');
   }
 
-  // 1. Grayscale conversion
+  // 1. Grayscale conversion + lower-half terrain color inspection (for hillside vs sea horizon)
   const n = width * height;
   const gray = new Float32Array(n);
-  for (let i = 0, p = 0; i < n; i++, p += 4) {
-    gray[i] = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
-  }
+  const lowerStartRow = Math.floor(height * 0.55);
+  let lowerGreenCount = 0;
+  let lowerTotal = 0;
 
-  // 2. Mild 3x3 Gaussian blur to damp fur/texture noise while keeping long edges sharp
+  for (let y = 0; y < height; y++) {
+    const rowOffset = y * width;
+    for (let x = 0; x < width; x++) {
+      const i = rowOffset + x;
+      const p = i * 4;
+      const r = data[p];
+      const g = data[p + 1];
+      const b = data[p + 2];
+      gray[i] = 0.299 * r + 0.587 * g + 0.114 * b;
+      if (y >= lowerStartRow && data[p + 3] >= 200) {
+        lowerTotal += 1;
+        if (g > r + 10 && g > b + 10) {
+          lowerGreenCount += 1;
+        }
+      }
+    }
+  }
+  const lowerGreenFrac = lowerTotal > 0 ? lowerGreenCount / lowerTotal : 0;
+
+  // 2. Mild 3x3 Gaussian blur
   const smooth = new Float32Array(n);
   for (let y = 1; y < height - 1; y++) {
     const row = y * width;
@@ -244,7 +283,6 @@ export function analyzeStraightenFromRgba(
 
       const gx = gxArr[idx];
       const gy = gyArr[idx];
-      // Edge tangent = (gy, -gx), folded into [-90, 90)
       let lineDeg = (Math.atan2(-gx, gy) * 180) / Math.PI;
       if (lineDeg >= 90) lineDeg -= 180;
       if (lineDeg < -90) lineDeg += 180;
@@ -279,19 +317,25 @@ export function analyzeStraightenFromRgba(
     );
   }
 
-  // 4. Coarse wide-range search to detect steep slopes (>3.2°) or perspective convergence
+  // 4. Coarse wide-range search (2px rho buckets for fast wide scan)
   const wideH =
     horizPixels.length >= 25
-      ? searchLinePeak(horizPixels, width, height, false, -20, 20, 0.5, 3.0, 0.32)
+      ? searchLinePeak(horizPixels, width, height, false, -20, 20, 0.5, 3.0, 0.32, 2)
       : { angleDeg: 0, score: 0, maxSpan: 0, lineCount: 0, sharpness: 0 };
   const wideV =
     vertPixels.length >= 25
-      ? searchLinePeak(vertPixels, width, height, true, -20, 20, 0.5, 3.0, 0.28)
+      ? searchLinePeak(vertPixels, width, height, true, -20, 20, 0.5, 3.0, 0.28, 2)
       : { angleDeg: 0, score: 0, maxSpan: 0, lineCount: 0, sharpness: 0 };
 
   const minQualifyScore = strongThresh * Math.min(width, height) * 0.22;
-  const hasStrongH = wideH.score > minQualifyScore && wideH.maxSpan >= 0.35 && wideH.sharpness >= 1.8;
-  const hasStrongV = wideV.score > minQualifyScore && wideV.maxSpan >= 0.28 && wideV.sharpness >= 1.8;
+  const hasStrongH =
+    wideH.score > minQualifyScore &&
+    wideH.maxSpan >= 0.35 &&
+    wideH.sharpness >= 1.8;
+  const hasStrongV =
+    wideV.score > minQualifyScore &&
+    wideV.maxSpan >= 0.28 &&
+    wideV.sharpness >= 1.8;
 
   if (!hasStrongH && !hasStrongV) {
     return skip('low-confidence', '缺少连贯可靠的水平线或垂直建筑结构，保留原角度');
@@ -299,8 +343,8 @@ export function analyzeStraightenFromRgba(
 
   // Check upward-looking architectural perspective convergence (left vs right vertical tilt mismatch)
   if (leftVertPixels.length >= 16 && rightVertPixels.length >= 16) {
-    const leftV = searchLinePeak(leftVertPixels, width, height, true, -18, 18, 0.5, 3.0, 0.24);
-    const rightV = searchLinePeak(rightVertPixels, width, height, true, -18, 18, 0.5, 3.0, 0.24);
+    const leftV = searchLinePeak(leftVertPixels, width, height, true, -18, 18, 0.5, 3.0, 0.24, 2);
+    const rightV = searchLinePeak(rightVertPixels, width, height, true, -18, 18, 0.5, 3.0, 0.24, 2);
     const halfMinScore = minQualifyScore * 0.28;
     if (leftV.score > halfMinScore && rightV.score > halfMinScore) {
       const divergence = Math.abs(leftV.angleDeg - rightV.angleDeg);
@@ -313,7 +357,6 @@ export function analyzeStraightenFromRgba(
     }
   }
 
-  // If dominant structural line is steeper than conservative auto range, do NOT force-level slopes or intentional tilt
   if (hasStrongH && Math.abs(wideH.angleDeg) > 3.4) {
     return skip(
       'out-of-range',
@@ -327,7 +370,7 @@ export function analyzeStraightenFromRgba(
     );
   }
 
-  // 5. Fine-grained 0.1° refinement around coarse peaks
+  // 5. Fine-grained 0.1° refinement with 1px rho buckets (cuts angle quantization jitter < 0.2°)
   let fineH: LinePeakResult | null = null;
   let fineV: LinePeakResult | null = null;
   if (hasStrongH) {
@@ -336,11 +379,12 @@ export function analyzeStraightenFromRgba(
       width,
       height,
       false,
-      wideH.angleDeg - 1.0,
-      wideH.angleDeg + 1.0,
+      wideH.angleDeg - 1.2,
+      wideH.angleDeg + 1.2,
       0.1,
       2.2,
       0.35,
+      1,
     );
   }
   if (hasStrongV) {
@@ -349,21 +393,65 @@ export function analyzeStraightenFromRgba(
       width,
       height,
       true,
-      wideV.angleDeg - 1.0,
-      wideV.angleDeg + 1.0,
+      wideV.angleDeg - 1.2,
+      wideV.angleDeg + 1.2,
       0.1,
       2.2,
       0.28,
+      1,
     );
   }
 
-  // 6. Cross-check horizontal vs vertical consistency
+  // 6. PM-013 Counter-Evidence Check: Detect repeated short-to-medium upright vertical structures
+  // (e.g. street bollards, lamp posts, tree trunks spanning 8%..28% height) that contradict a sloped road!
+  if (fineH && !fineV && vertPixels.length >= 20) {
+    const shortVert = searchLinePeak(
+      vertPixels,
+      width,
+      height,
+      true,
+      -8,
+      8,
+      0.2,
+      1.6,
+      0.08,
+      1,
+    );
+    const shortVertMinScore = strongThresh * Math.min(width, height) * 0.01;
+    if (
+      shortVert.lineCount >= 2 &&
+      shortVert.score > shortVertMinScore &&
+      shortVert.sharpness >= 1.2
+    ) {
+      // Refine short vertical angle using gradient-weighted local tangent of matching vertical pixels
+      let vtWeight = 0;
+      let vtSum = 0;
+      for (let i = 0; i < vertPixels.length; i++) {
+        const p = vertPixels[i];
+        const vt = p.lineDeg >= 0 ? p.lineDeg - 90 : p.lineDeg + 90;
+        if (Math.abs(vt - shortVert.angleDeg) <= 2.5) {
+          vtWeight += p.mag;
+          vtSum += vt * p.mag;
+        }
+      }
+      const refinedVertDeg = vtWeight > 0 ? vtSum / vtWeight : shortVert.angleDeg;
+      const conflictDeg = Math.abs(fineH.angleDeg - refinedVertDeg);
+      if (conflictDeg >= 0.6) {
+        return skip(
+          'conflicting-lines',
+          '检测到多条竖直结构（如路桩或立柱）与斜向道路方向不一致，保留原角度',
+        );
+      }
+    }
+  }
+
+  // 7. Cross-check horizontal vs vertical consistency & hillside guard
   let detectedTiltDeg = 0;
   let confidence = 0;
 
   if (fineH && fineV) {
     const diff = Math.abs(fineH.angleDeg - fineV.angleDeg);
-    if (diff > 1.3) {
+    if (diff >= 0.65) {
       return skip(
         'conflicting-lines',
         '水平与垂直参考线方向存在冲突（疑似斜坡或台阶），保留原角度',
@@ -378,7 +466,13 @@ export function analyzeStraightenFromRgba(
       0.98,
     );
   } else if (fineH) {
-    // Horizon-only scene requires a clean long horizon line and very low oblique distraction
+    // PM-013: Single sky-over-green-terrain line without orthogonal building structure is likely a hillside/ridge
+    if (lowerGreenFrac > 0.35) {
+      return skip(
+        'sloped-or-perspective',
+        '单条绿地/山脊斜边缺少垂直或水面参照，保留原角度避免拉平山坡',
+      );
+    }
     if (fineH.maxSpan < 0.48 || obliqueRatio > 0.24) {
       return skip(
         'low-confidence',
@@ -438,9 +532,12 @@ export function analyzeStraightenFromRgba(
 }
 
 /**
- * Conservative automatic exposure analyzer (R09 / T15).
- * Clamped to [-0.5, +0.5] EV, skips |EV| < 0.1 and conservatively protects
- * night scenes, silhouettes/backlights, warm sunsets, and highlight detail.
+ * Conservative automatic exposure analyzer (R09 / T15 / PM-014).
+ * Clamped to [-0.5, +0.5] EV, skips |EV| < 0.1 and conservatively protects:
+ * - Night scenes (including brighter dark-backdrop scenes with sparse bright point lights/windows)
+ * - Low-information flat/uniform scenes
+ * - Silhouettes / strong backlights
+ * - Warm dusk / sunset scenes and highlight detail
  */
 export function analyzeExposureFromRgba(
   data: Uint8ClampedArray,
@@ -464,6 +561,7 @@ export function analyzeExposureFromRgba(
   let darkCount = 0; // luma < 40
   let veryDarkCount = 0; // luma < 22
   let brightCount = 0; // luma > 228
+  let warmAllSum = 0;
   let warmBrightSum = 0;
   let warmBrightCount = 0;
 
@@ -476,6 +574,7 @@ export function analyzeExposureFromRgba(
     const luma = Math.round(0.2126 * r + 0.7152 * g + 0.0722 * b);
     hist[luma < 0 ? 0 : luma > 255 ? 255 : luma] += 1;
     validPixels += 1;
+    warmAllSum += r - b;
 
     if (luma < 40) darkCount += 1;
     if (luma < 22) veryDarkCount += 1;
@@ -506,25 +605,39 @@ export function analyzeExposureFromRgba(
   const p75 = percentile(0.75);
   const p90 = percentile(0.9);
   const p95 = percentile(0.95);
+  const p99 = percentile(0.99);
 
   const darkFrac = darkCount / validPixels;
   const veryDarkFrac = veryDarkCount / validPixels;
   const brightFrac = brightCount / validPixels;
-  const warmBias =
+  const meanWarm = warmAllSum / validPixels;
+  const warmBrightBias =
     warmBrightCount > validPixels * 0.08
       ? warmBrightSum / warmBrightCount
       : 0;
 
-  // 1. Night scene guard: large dark backdrop with either sparse bright lights or true low-key ambiance
+  // 0. PM-014 Low-information / flat-tone guard (uniform backdrop with near-zero tonal spread even at p99)
+  if (p99 - p05 < 20) {
+    return skip(
+      'low-confidence',
+      '画面明暗层次单一（低动态范围），跳过自动曝光',
+    );
+  }
+
+  // 1. PM-014 Night scene & sparse point-light guard:
+  // Catches both very dark night scenes AND brighter twilight/city night scenes where >=90% of pixels
+  // stay low-key (< 95..105) while tiny sparse point lights/windows/moon jump sharply in the top 1%-5%.
   if (
     (darkFrac > 0.5 && p50 < 48) ||
     (veryDarkFrac > 0.35 && p75 < 78) ||
-    (darkFrac > 0.42 && p50 < 56 && p95 > 145)
+    (darkFrac > 0.42 && p50 < 56 && p95 > 145) ||
+    (p95 < 105 && p99 - p95 >= 48) ||
+    (p90 < 92 && p99 - p90 >= 62)
   ) {
-    return skip('night-scene', '识别为夜景或暗调氛围，跳过自动提亮以保留夜色');
+    return skip('night-scene', '识别为夜景或暗调点光源氛围，跳过自动提亮以保留夜色');
   }
 
-  // 2. Strong backlight / silhouette guard: bimodal high-contrast dark + bright extremes
+  // 2. Strong backlight / silhouette guard
   if (darkFrac > 0.24 && brightFrac > 0.12 && p95 - p10 > 175) {
     return skip(
       'backlight-or-silhouette',
@@ -532,19 +645,21 @@ export function analyzeExposureFromRgba(
     );
   }
 
-  // 3. Mild underexposure lift (daylight scenes with headroom in highlights)
-  if (p50 >= 48 && p50 <= 104 && p95 <= 212 && brightFrac < 0.06) {
-    // Protect warm sunset glow when bright sky already approaches saturation
-    if (warmBias > 34 && p90 > 180) {
-      return skip(
-        'highlight-clipping-risk',
-        '保留日落暖光层次，跳过自动提亮',
-      );
-    }
+  // 3. Warm dusk / sunset glow preservation (PM-014)
+  if (
+    (meanWarm > 42 && p99 > 165) ||
+    (warmBrightBias > 34 && p90 > 180)
+  ) {
+    return skip(
+      'highlight-clipping-risk',
+      '识别为日落或黄昏暖光氛围，保留暖调与暗部层次',
+    );
+  }
 
+  // 4. Mild underexposure lift (daylight scenes with headroom in highlights & not already bright-sky balanced)
+  if (p50 >= 48 && p50 <= 104 && p75 <= 165 && p95 <= 212 && brightFrac < 0.06) {
     const targetMedian = 122;
     const rawEv = Math.log2(targetMedian / Math.max(40, p50)) * 0.56;
-    // Highlight ceiling: ensure p95 stays safely below 235 after EV lift
     const maxSafeEv =
       p95 > 40 ? Math.log2(234 / p95) / 0.78 : AUTO_EXPOSURE_MAX_EV;
     const clampedEv = clamp(
@@ -566,8 +681,7 @@ export function analyzeExposureFromRgba(
     };
   }
 
-  // 4. Mild overexposure recovery (washed-out bright frame without deep shadows;
-  //    exclude intentional high-key / snow / white-backdrop scenes where >50% of pixels are bright)
+  // 5. Mild overexposure recovery (exclude high-key / snow / white-backdrop scenes)
   if (
     p50 > 172 &&
     p50 < 208 &&
@@ -659,23 +773,17 @@ export function createPendingAutoAnalysis(photoId: string): AutoAnalysisResult {
   };
 }
 
-/**
- * Runs asynchronous local-only auto analysis on the upright low-res preview bitmap.
- * Never uploads data, never blocks manual editing, and respects AbortSignal.
- */
 export async function analyzePhotoAutoAdjust(
   photo: SourcePhoto,
   signal?: AbortSignal,
 ): Promise<AutoAnalysisResult> {
   const t0 = performance.now();
 
-  // Yield a macrotask so the freshly loaded photo paints immediately before analysis runs
   await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
   if (signal?.aborted) {
     throw new DOMException('Analysis aborted', 'AbortError');
   }
 
-  // Optional test hook for T16 deterministic delay / failure verification
   const hook =
     typeof window !== 'undefined' ? window.__PM_AUTO_ANALYSIS_HOOK__ : undefined;
   if (hook?.delayMs && hook.delayMs > 0) {

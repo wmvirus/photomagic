@@ -1,0 +1,136 @@
+{
+  "browser": "160.0.8195.45",
+  "denied": {
+    "before": {
+      "dims": [
+        "1600 × 1200"
+      ],
+      "undo": true,
+      "guard": false,
+      "result": [],
+      "intensity": [
+        "100%"
+      ]
+    },
+    "download": {
+      "name": "s1_landscape_PhotoMagic_001.jpg",
+      "failure": "Pass { acceptDownloads: true } when you are creating your browser context."
+    },
+    "mock": [],
+    "end": {
+      "dims": [],
+      "undo": null,
+      "guard": false,
+      "result": [
+        "已生成副本并交由浏览器下载"
+      ],
+      "intensity": []
+    }
+  },
+  "retry-denied": {
+    "before": {
+      "dims": [
+        "1600 × 1200"
+      ],
+      "undo": true,
+      "guard": false,
+      "result": [],
+      "intensity": [
+        "100%"
+      ]
+    },
+    "download": {
+      "name": "s1_landscape_PhotoMagic_001.jpg",
+      "failure": "Pass { acceptDownloads: true } when you are creating your browser context."
+    },
+    "mock": [],
+    "end": {
+      "dims": [],
+      "undo": null,
+      "guard": false,
+      "result": [
+        "已生成副本并交由浏览器下载"
+      ],
+      "intensity": []
+    }
+  },
+  "share": {
+    "before": {
+      "dims": [
+        "1600 × 1200"
+      ],
+      "undo": true,
+      "guard": false,
+      "result": [],
+      "intensity": [
+        "100%"
+      ]
+    },
+    "download": null,
+    "mock": [
+      "share s1_landscape_PhotoMagic_001.jpg"
+    ],
+    "end": {
+      "dims": [],
+      "undo": null,
+      "guard": false,
+      "result": [
+        "已生成副本并交给系统处理"
+      ],
+      "intensity": []
+    }
+  },
+  "confirmed": {
+    "before": {
+      "dims": [
+        "1600 × 1200"
+      ],
+      "undo": true,
+      "guard": false,
+      "result": [],
+      "intensity": [
+        "100%"
+      ]
+    },
+    "download": null,
+    "mock": [
+      "write 102369",
+      "close"
+    ],
+    "end": {
+      "dims": [
+        "1200 × 1600"
+      ],
+      "undo": false,
+      "guard": false,
+      "result": [],
+      "intensity": [
+        "0%"
+      ]
+    }
+  },
+  "history-59": {
+    "saved": "副本已写入所选位置",
+    "before": "0",
+    "after": "+31",
+    "dims": [
+      "800 × 600"
+    ],
+    "undo": true,
+    "guard": true,
+    "result": [],
+    "intensity": []
+  },
+  "history-60": {
+    "saved": "副本已写入所选位置",
+    "before": "0",
+    "after": "+31",
+    "dims": [
+      "800 × 600"
+    ],
+    "undo": true,
+    "guard": true,
+    "result": [],
+    "intensity": []
+  }
+}
