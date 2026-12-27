@@ -1,0 +1,65 @@
+{
+  "browser": "160.0.8195.45",
+  "history-59": {
+    "filter": "100%",
+    "saved": "副本已写入所选位置",
+    "before": "0",
+    "after": "+31",
+    "dims": [
+      "800 × 600"
+    ],
+    "undo": true,
+    "guard": true,
+    "result": [],
+    "intensity": []
+  },
+  "history-60": {
+    "filter": "100%",
+    "saved": "副本已写入所选位置",
+    "before": "0",
+    "after": "+31",
+    "dims": [
+      "1200 × 1600"
+    ],
+    "undo": false,
+    "guard": false,
+    "result": [],
+    "intensity": [
+      "0%"
+    ]
+  },
+  "history-61": {
+    "filter": "100%",
+    "saved": "副本已写入所选位置",
+    "before": "0",
+    "after": "+31",
+    "dims": [
+      "1200 × 1600"
+    ],
+    "undo": false,
+    "guard": false,
+    "result": [],
+    "intensity": [
+      "0%"
+    ]
+  },
+  "pointer": {
+    "before": [
+      1600,
+      1200
+    ],
+    "during": [
+      720,
+      540
+    ],
+    "after": [
+      1600,
+      1200
+    ],
+    "brightness": "+24",
+    "exported": [
+      4000,
+      3000
+    ]
+  }
+}

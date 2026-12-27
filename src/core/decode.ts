@@ -219,33 +219,6 @@ async function decodeHeicWithLibheif(
   }
 }
 
-function detectActualAlpha(bitmap: ImageBitmap): boolean {
-  // Check up to 512px max edge to detect real transparency fast without huge allocations.
-  const maxEdge = 512;
-  const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
-  const w = Math.max(1, Math.round(bitmap.width * scale));
-  const h = Math.max(1, Math.round(bitmap.height * scale));
-
-  const canvas = document.createElement('canvas');
-  canvas.width = w;
-  canvas.height = h;
-  const ctx = canvas.getContext('2d', { willReadFrequently: true });
-  if (!ctx) return true;
-
-  ctx.clearRect(0, 0, w, h);
-  ctx.drawImage(bitmap, 0, 0, w, h);
-  const { data } = ctx.getImageData(0, 0, w, h);
-  canvas.width = 0;
-  canvas.height = 0;
-
-  for (let i = 3; i < data.length; i += 4) {
-    if (data[i] < 250) {
-      return true;
-    }
-  }
-  return false;
-}
-
 const PREVIEW_MAX_LONG_EDGE = 1600;
 
 async function buildPreviewBitmap(source: ImageBitmap): Promise<ImageBitmap> {
@@ -400,10 +373,9 @@ export async function decodePhotoFile(
 
   throwIfAborted(signal);
 
-  let hasAlpha = false;
-  if (detectedFormat === 'png' && meta.pngHasAlphaChannel) {
-    hasAlpha = detectActualAlpha(finalBitmap);
-  }
+  // PM-006: Any PNG carrying an alpha channel (colorType 4/6) or tRNS transparency chunk
+  // always retains transparency support without lossy downscaled alpha-threshold guessing.
+  const hasAlpha = detectedFormat === 'png' && meta.pngHasAlphaChannel;
 
   let previewBitmap: ImageBitmap;
   try {

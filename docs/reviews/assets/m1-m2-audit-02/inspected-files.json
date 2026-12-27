@@ -1,0 +1,166 @@
+{
+  "alpha-black.png.export": {
+    "size": [
+      872,
+      672
+    ],
+    "mode": "RGBA",
+    "format": "PNG",
+    "interior": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "center": [
+      240,
+      210,
+      80,
+      220
+    ],
+    "border": [
+      0,
+      0,
+      0,
+      255
+    ]
+  },
+  "alpha-none.png.export": {
+    "size": [
+      800,
+      600
+    ],
+    "mode": "RGBA",
+    "format": "PNG",
+    "interior": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "center": [
+      240,
+      210,
+      80,
+      220
+    ],
+    "border": [
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "alpha-polaroid.png.export": {
+    "size": [
+      872,
+      737
+    ],
+    "mode": "RGBA",
+    "format": "PNG",
+    "interior": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "center": [
+      240,
+      210,
+      80,
+      220
+    ],
+    "border": [
+      255,
+      255,
+      255,
+      255
+    ]
+  },
+  "alpha-white.png.export": {
+    "size": [
+      872,
+      672
+    ],
+    "mode": "RGBA",
+    "format": "PNG",
+    "interior": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "center": [
+      240,
+      210,
+      80,
+      220
+    ],
+    "border": [
+      255,
+      255,
+      255,
+      255
+    ]
+  },
+  "out-landscape.jpg": {
+    "size": [
+      1600,
+      1200
+    ],
+    "mode": "RGB",
+    "format": "JPEG",
+    "tl_tr_bl_br": [
+      [
+        225,
+        45,
+        46
+      ],
+      [
+        40,
+        194,
+        70
+      ],
+      [
+        46,
+        90,
+        225
+      ],
+      [
+        240,
+        205,
+        41
+      ]
+    ]
+  },
+  "out-portrait.jpg": {
+    "size": [
+      1200,
+      1600
+    ],
+    "mode": "RGB",
+    "format": "JPEG",
+    "tl_tr_bl_br": [
+      [
+        225,
+        45,
+        46
+      ],
+      [
+        40,
+        194,
+        70
+      ],
+      [
+        46,
+        90,
+        225
+      ],
+      [
+        240,
+        205,
+        41
+      ]
+    ]
+  }
+}

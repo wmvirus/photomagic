@@ -361,7 +361,8 @@ async function main() {
       throw new Error('PM-005 corrupt replace wiped old crop draft!');
     }
 
-    // Save-then-replace with dropped landscape photo -> navigates to preview, saves copy, then loads landscape!
+    // Save-then-replace with dropped landscape photo via UNCONFIRMED browser download:
+    // PM-005 #1: MUST NOT auto-replace! Must stay on Result page keeping portrait A + history until explicit confirmation!
     await dispatchDropFile(page, 's1_landscape.jpg');
     await page.waitForSelector('[data-testid="unsaved-replace-dialog"]');
     await page.click('[data-testid="btn-unsaved-save-then-replace"]');
@@ -370,12 +371,93 @@ async function main() {
     await page.click('[data-testid="btn-save-copy"]');
     const dl5 = await dlPromise5;
     await dl5.saveAs(resolve(EXPORTS, `pm005_saved_before_replace__${dl5.suggestedFilename()}`));
-    // Automatically loads the dropped landscape photo (1600 x 1200)
+    await page.waitForSelector('[data-testid="unconfirmed-replace-notice"]');
+    const confirmReplaceBtnVisible = await page.locator('[data-testid="btn-confirm-saved-replace"]').isVisible();
+    if (!confirmReplaceBtnVisible) {
+      throw new Error('PM-005 #1 unconfirmed download did not require explicit user confirmation!');
+    }
+    // Returning to editor from unconfirmed download STILL preserves portrait A & its edits/undo!
+    await page.click('[data-testid="btn-back-to-viewer"]');
+    const stillPortraitDims = (await page.textContent('[data-testid="photo-dimensions"]'))?.trim();
+    const undoStillEnabled = !(await page.isDisabled('[data-testid="btn-undo"]'));
+    if (stillPortraitDims !== '1200 × 1200' || !undoStillEnabled) {
+      throw new Error(`PM-005 #1 unconfirmed download lost photo A or undo! dims=${stillPortraitDims}, undo=${undoStillEnabled}`);
+    }
+    // Returning to editor and dropping B STILL shows unsaved guard because download was unconfirmed!
+    await dispatchDropFile(page, 's1_landscape.jpg');
+    await page.waitForSelector('[data-testid="unsaved-replace-dialog"]');
+    await page.click('[data-testid="btn-unsaved-save-then-replace"]');
+    // Now test CONFIRMED save via showSaveFilePicker -> DOES auto-switch cleanly to landscape!
+    await page.evaluate(() => {
+      window.showSaveFilePicker = async () => ({
+        name: 's1_portrait_confirmed_copy.jpg',
+        async createWritable() {
+          return { async write() {}, async close() {} };
+        },
+      });
+    });
+    await page.click('[data-testid="btn-save-copy"]');
     await page.waitForFunction(
       () =>
         document
           .querySelector('[data-testid="photo-dimensions"]')
           ?.textContent?.trim() === '1600 × 1200',
+    );
+    await page.evaluate(() => {
+      window.showSaveFilePicker = undefined;
+    });
+
+    // PM-005 #2: History cap (60 entries) -> save confirmed -> drag brightness -> MUST still trigger unsaved guard!
+    await loadPhotoClean(page, 's6_transparent.png');
+    for (let step = 0; step < 61; step++) {
+      await page.click(
+        step % 2 === 0
+          ? '[data-testid="filter-card-clear"]'
+          : '[data-testid="filter-card-silver"]',
+      );
+    }
+    // Confirm save at cap=60
+    await page.click('[data-testid="btn-open-preview"]');
+    await page.evaluate(() => {
+      window.showSaveFilePicker = async () => ({
+        name: 's6_cap60_confirmed.jpg',
+        async createWritable() {
+          return { async write() {}, async close() {} };
+        },
+      });
+    });
+    await page.click('[data-testid="btn-save-copy"]');
+    await page.waitForSelector('[data-testid="view-result"]');
+    await page.evaluate(() => {
+      window.showSaveFilePicker = undefined;
+    });
+    await page.click('[data-testid="btn-continue-viewing"]');
+
+    // Now drag brightness with mouse at history cap=60 -> must mark new unsaved edit!
+    await page.click('[data-testid="tool-adjust"]');
+    const capSliderBox = await page.locator('[data-testid="slider-brightness"]').boundingBox();
+    if (!capSliderBox) throw new Error('PM-005 #2 brightness slider missing');
+    const capCy = capSliderBox.y + capSliderBox.height / 2;
+    await page.mouse.move(capSliderBox.x + capSliderBox.width * 0.5, capCy);
+    await page.mouse.down();
+    await page.mouse.move(capSliderBox.x + capSliderBox.width * 0.8, capCy, { steps: 4 });
+    await page.mouse.up();
+    await page.waitForTimeout(60);
+
+    // Dropping portrait photo MUST trigger unsaved-replace-dialog (NOT silently wipe +31 edit!)
+    await dispatchDropFile(page, 's1_portrait.jpg');
+    await page.waitForSelector('[data-testid="unsaved-replace-dialog"]');
+    await page.click('[data-testid="btn-unsaved-stay"]');
+
+    // Dragging brightness back to exact same value without change should NOT lose guard state; test discard clean
+    await dispatchDropFile(page, 's1_portrait.jpg');
+    await page.waitForSelector('[data-testid="unsaved-replace-dialog"]');
+    await page.click('[data-testid="btn-unsaved-discard"]');
+    await page.waitForFunction(
+      () =>
+        document
+          .querySelector('[data-testid="photo-dimensions"]')
+          ?.textContent?.trim() === '1200 × 1600',
     );
 
     report.fixes['PM-005'] = {
@@ -384,7 +466,9 @@ async function main() {
       menuReplaceGuarded: true,
       dropBlockedCropBypass: true,
       corruptFilePreservedOldCropDraft: true,
-      saveThenReplaceCompleted: true,
+      unconfirmedDownloadPreservedOldPhotoAndUndo: true,
+      confirmedPickerAutoReplaced: true,
+      historyCap61DragStillGuarded: true,
     };
 
     // ==================== PM-006: Transparent PNG preview toggle & framed alpha preservation ====================
@@ -469,14 +553,76 @@ print(json.dumps({"format": im.format, "mode": im.mode, "size": list(im.size), "
       await page.click('[data-testid="btn-back-to-viewer"]');
     }
 
+    // PM-006 edge cases: alpha=252 subtle transparency & 4000x3000 1px transparent left column MUST show PNG option & preserve exact pixels!
+    await loadPhotoClean(page, 's6_alpha_252.png');
+    await page.click('[data-testid="btn-open-preview"]');
+    await page.waitForSelector('[data-testid="opt-format-png"]');
+    await page.click('[data-testid="opt-format-png"]');
+    const dl252Promise = page.waitForEvent('download');
+    await page.click('[data-testid="btn-save-copy"]');
+    const dl252 = await dl252Promise;
+    const p252 = resolve(EXPORTS, `pm006_alpha252__${dl252.suggestedFilename()}`);
+    await dl252.saveAs(p252);
+    const py252 = JSON.parse(
+      execFileSync(
+        'python',
+        ['-c', 'import json,sys; from PIL import Image; im=Image.open(sys.argv[1]).convert("RGBA"); print(json.dumps({"px": list(im.getpixel((10,10)))}))', p252],
+        { encoding: 'utf-8' },
+      ).trim(),
+    );
+    if (py252.px[3] !== 252) {
+      throw new Error(`PM-006 alpha=252 lost: ${JSON.stringify(py252)}`);
+    }
+    await page.click('[data-testid="btn-back-to-viewer"]');
+
+    await loadPhotoClean(page, 's6_alpha_edge_col_4k.png');
+    await page.click('[data-testid="btn-open-preview"]');
+    await page.waitForSelector('[data-testid="opt-format-png"]');
+    await page.click('[data-testid="opt-format-png"]');
+    const dlColPromise = page.waitForEvent('download');
+    await page.click('[data-testid="btn-save-copy"]');
+    const dlCol = await dlColPromise;
+    const pCol = resolve(EXPORTS, `pm006_col4k__${dlCol.suggestedFilename()}`);
+    await dlCol.saveAs(pCol);
+    const pyCol = JSON.parse(
+      execFileSync(
+        'python',
+        ['-c', 'import json,sys; from PIL import Image; im=Image.open(sys.argv[1]).convert("RGBA"); print(json.dumps({"col0": list(im.getpixel((0,1500))), "col5": list(im.getpixel((5,1500)))}))', pCol],
+        { encoding: 'utf-8' },
+      ).trim(),
+    );
+    if (pyCol.col0[3] !== 0 || pyCol.col5[3] !== 255) {
+      throw new Error(`PM-006 4K 1px transparent column lost: ${JSON.stringify(pyCol)}`);
+    }
+    await page.click('[data-testid="btn-back-to-viewer"]');
+
     report.fixes['PM-006'] = {
       status: 'passed',
       framesVerified: pm006Frames,
+      alpha252Preserved: py252.px[3] === 252,
+      edgeColumn4kPreserved: pyCol.col0[3] === 0,
     };
 
-    // ==================== PM-007: Micro-crop box can be moved without accidental resize ====================
+    // ==================== PM-007: Both large-box visible L-bracket resize AND micro-crop center move ====================
     await loadPhotoClean(page, 's1_4000x3000_grid.jpg');
     await page.click('[data-testid="tool-crop"]');
+    await page.click('[data-testid="crop-aspect-free"]');
+
+    // Part A: Full-frame box -> click 9px inward along the visible bottom-right white horizontal arm and drag (-55, -55)
+    const fullCropBox = await page.locator('[data-testid="crop-box"]').boundingBox();
+    if (!fullCropBox) throw new Error('PM-007 full crop-box missing');
+    await page.mouse.move(fullCropBox.x + fullCropBox.width - 9, fullCropBox.y + fullCropBox.height - 2);
+    await page.mouse.down();
+    await page.mouse.move(fullCropBox.x + fullCropBox.width - 64, fullCropBox.y + fullCropBox.height - 57, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForTimeout(80);
+    const dimsAfterBracketDrag = (await page.textContent('[data-testid="crop-draft-dimensions"]'))?.trim();
+    if (!dimsAfterBracketDrag || dimsAfterBracketDrag.includes('4000 × 3000')) {
+      throw new Error(`PM-007 visible white L-bracket (9px inward) failed to resize: ${dimsAfterBracketDrag}`);
+    }
+
+    // Reset to full frame then test Part B: micro-crop center move
+    await page.click('[data-testid="crop-aspect-original"]');
     await page.click('[data-testid="crop-aspect-free"]');
 
     // Shrink box down to minimum (~320x240, ~28x21 px on 390x844 viewport) via BR handle
@@ -520,6 +666,7 @@ print(json.dumps({"format": im.format, "mode": im.mode, "size": list(im.size), "
 
     report.fixes['PM-007'] = {
       status: 'passed',
+      largeBoxVisibleBracketResize: dimsAfterBracketDrag,
       microCropScreenSize: `${Math.round(microBoxBefore.width)}x${Math.round(microBoxBefore.height)}`,
       dimsPreserved: microDimsBefore,
       movedDeltaPx: {
@@ -528,11 +675,11 @@ print(json.dumps({"format": im.format, "mode": im.mode, "size": list(im.size), "
       },
     };
 
-    // ==================== PM-008: Small-image downscale eligibility & encoder format mismatch ====================
+    // ==================== PM-008: Consecutive downscale failures & encoder format mismatch ====================
     await loadPhotoClean(page, 's6_transparent.png'); // 800x600
     await page.click('[data-testid="btn-open-preview"]');
 
-    // 1. 800x600 failure -> offers strictly smaller 600x450 (NOT 800x600)
+    // 1. 800x600 failure -> offers strictly smaller 600x450; clicking 600x450 and failing AGAIN must REMOVE downscale button!
     await page.evaluate(() => {
       window.__origToBlob8 = HTMLCanvasElement.prototype.toBlob;
       HTMLCanvasElement.prototype.toBlob = function (cb) {
@@ -544,6 +691,13 @@ print(json.dumps({"format": im.format, "mode": im.mode, "size": list(im.size), "
     const down800Label = (await page.textContent('[data-testid="btn-retry-downscale"]'))?.trim();
     if (!down800Label?.includes('600 × 450')) {
       throw new Error(`PM-008 expected 600 × 450 downscale option for 800x600, got ${down800Label}`);
+    }
+    // Consecutive failure at 600x450 -> cannot downscale further (<=640), so downscale button MUST disappear!
+    await page.click('[data-testid="btn-retry-downscale"]');
+    await page.waitForTimeout(100);
+    const hasRepeatedDownscale = await page.locator('[data-testid="btn-retry-downscale"]').isVisible();
+    if (hasRepeatedDownscale) {
+      throw new Error('PM-008 consecutive failure still offered repeated downscale button!');
     }
 
     // 2. Encoder returns PNG bytes when JPEG requested -> MUST error honestly, NOT save .jpg with PNG header!
@@ -586,6 +740,7 @@ print(json.dumps({"format": im.format, "mode": im.mode, "size": list(im.size), "
     report.fixes['PM-008'] = {
       status: 'passed',
       downscale800Option: down800Label,
+      consecutive600RemovedDownscaleBtn: true,
       formatMismatchBlockedFakeJpg: true,
       pngFallbackVerified: true,
     };

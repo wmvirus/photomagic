@@ -1,0 +1,391 @@
+{
+  "browser": "160.0.8195.45",
+  "landscapeHEIC": {
+    "dims": "1600 × 1200",
+    "tl": [
+      225,
+      45,
+      46,
+      255
+    ],
+    "info": "照片信息\n关闭\n文件名\nlandscape.heic\n导入入口\n从文件选取入口\n实测格式 / 声明 MIME\nHEIC / (未提供)\n解码路径与耗时\n本地 libheif WASM 解码 · 196 ms\n正向像素尺寸\n1600 × 1200 px\n方向与文件大小\nEXIF 1 · 78.2 KB\n色彩配置\nsRGB\n附加标记检测\n普通静态图像",
+    "out": "landscape_PhotoMagic_001.jpg"
+  },
+  "portraitHEIC": {
+    "dims": "1200 × 1600",
+    "tl": [
+      225,
+      45,
+      46,
+      255
+    ],
+    "info": "照片信息\n关闭\n文件名\nportrait.heic\n导入入口\n从文件选取入口\n实测格式 / 声明 MIME\nHEIC / (未提供)\n解码路径与耗时\n本地 libheif WASM 解码 · 196 ms\n正向像素尺寸\n1200 × 1600 px\n方向与文件大小\nEXIF 1 · 79.0 KB\n色彩配置\nsRGB\n附加标记检测\n普通静态图像",
+    "out": "portrait_PhotoMagic_001.jpg"
+  },
+  "alpha-none": {
+    "start": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "jpeg": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "pngPreview": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "contextAlpha": true,
+    "out": "s6_transparent_PhotoMagic_001.png"
+  },
+  "alpha-white": {
+    "start": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "jpeg": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "pngPreview": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "contextAlpha": true,
+    "out": "s6_transparent_PhotoMagic_001.png"
+  },
+  "alpha-black": {
+    "start": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "jpeg": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "pngPreview": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "contextAlpha": true,
+    "out": "s6_transparent_PhotoMagic_001.png"
+  },
+  "alpha-polaroid": {
+    "start": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "jpeg": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "pngPreview": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "contextAlpha": true,
+    "out": "s6_transparent_PhotoMagic_001.png"
+  },
+  "overwrite": {
+    "simulatedWrite": 0,
+    "text": "浏览器无法确认同名目标是否指向原照片所在路径，为避免覆盖原件已中止写入。请重新另选其他副本名，或直接下载独立副本。"
+  },
+  "crop-small": {
+    "moved": {
+      "x": 95.984375,
+      "y": 243.25,
+      "width": 25.4375,
+      "height": 19.078125
+    },
+    "small": {
+      "x": 36,
+      "y": 183.25,
+      "width": 25.4375,
+      "height": 19.078125
+    },
+    "hit": {
+      "center": "crop-box",
+      "movePixels": 399
+    },
+    "before": "取景 320 × 240 px",
+    "after": "取景 320 × 240 px"
+  },
+  "cat": {
+    "original": "0%",
+    "clear": "75%",
+    "apricot": "75%",
+    "silver": "100%",
+    "preview": {
+      "x": 32,
+      "y": 423.46875,
+      "width": 326,
+      "height": 46
+    }
+  },
+  "sizes": [
+    {
+      "width": 390,
+      "height": 844,
+      "canvas": [
+        36,
+        183,
+        318,
+        239
+      ],
+      "dock": [
+        285,
+        777,
+        84,
+        51
+      ],
+      "apply": [
+        322,
+        683,
+        52,
+        36
+      ],
+      "ratio": [
+        377,
+        615,
+        64,
+        56
+      ],
+      "corner": [
+        -3,
+        144,
+        44,
+        44
+      ],
+      "save": [
+        32,
+        470,
+        326,
+        46
+      ]
+    },
+    {
+      "width": 375,
+      "height": 667,
+      "canvas": [
+        36,
+        100,
+        303,
+        227
+      ],
+      "dock": [
+        273,
+        600,
+        80,
+        51
+      ],
+      "apply": [
+        307,
+        506,
+        52,
+        36
+      ],
+      "ratio": [
+        377,
+        438,
+        64,
+        56
+      ],
+      "corner": [
+        -3,
+        61,
+        44,
+        44
+      ],
+      "save": [
+        30,
+        373,
+        315,
+        46
+      ]
+    },
+    {
+      "width": 320,
+      "height": 568,
+      "canvas": [
+        26,
+        77,
+        268,
+        201
+      ],
+      "dock": [
+        236,
+        508,
+        70,
+        47
+      ],
+      "apply": [
+        263,
+        422,
+        47,
+        34
+      ],
+      "ratio": [
+        331,
+        364,
+        56,
+        49
+      ],
+      "corner": [
+        -13,
+        38,
+        44,
+        44
+      ],
+      "save": [
+        24,
+        342,
+        272,
+        46
+      ]
+    },
+    {
+      "width": 844,
+      "height": 390,
+      "canvas": [
+        103,
+        93,
+        253,
+        190
+      ],
+      "dock": [
+        730,
+        298,
+        76,
+        51
+      ],
+      "apply": [
+        761,
+        149,
+        52,
+        36
+      ],
+      "ratio": [
+        846,
+        81,
+        64,
+        56
+      ],
+      "corner": [
+        64,
+        54,
+        44,
+        44
+      ],
+      "save": [
+        497,
+        190,
+        315,
+        46
+      ]
+    },
+    {
+      "width": 768,
+      "height": 375,
+      "canvas": [
+        59,
+        74,
+        333,
+        250
+      ],
+      "dock": [
+        677,
+        302,
+        69,
+        51
+      ],
+      "apply": [
+        728,
+        124,
+        52,
+        36
+      ],
+      "ratio": [
+        813,
+        56,
+        64,
+        56
+      ],
+      "corner": [
+        20,
+        35,
+        44,
+        44
+      ],
+      "save": [
+        30,
+        303,
+        708,
+        46
+      ]
+    },
+    {
+      "width": 1280,
+      "height": 800,
+      "canvas": [
+        120,
+        191,
+        539,
+        404
+      ],
+      "dock": [
+        1052,
+        708,
+        104,
+        51
+      ],
+      "apply": [
+        1111,
+        149,
+        52,
+        36
+      ],
+      "ratio": [
+        1081,
+        81,
+        64,
+        56
+      ],
+      "corner": [
+        81,
+        152,
+        44,
+        44
+      ],
+      "save": [
+        731,
+        174,
+        433,
+        46
+      ]
+    }
+  ]
+}

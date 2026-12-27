@@ -1,4 +1,12 @@
-import { useCallback, useMemo, useRef, type PointerEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+} from 'react';
 import type { EditRecipe, NormalizedCropRect, SourcePhoto } from '../types/photo';
 import {
   computeCropPixelBounds,
@@ -39,6 +47,31 @@ export function CropWorkspace({
 }: CropWorkspaceProps) {
   const frameBoxRef = useRef<HTMLDivElement | null>(null);
   const dragRef = useRef<DragState | null>(null);
+  const [frameSizePx, setFrameSizePx] = useState({ width: 320, height: 240 });
+
+  useEffect(() => {
+    const el = frameBoxRef.current;
+    if (!el) return;
+    const update = () => {
+      const rect = el.getBoundingClientRect();
+      if (rect.width > 1 && rect.height > 1) {
+        setFrameSizePx((prev) =>
+          Math.abs(prev.width - rect.width) < 1 &&
+          Math.abs(prev.height - rect.height) < 1
+            ? prev
+            : { width: rect.width, height: rect.height },
+        );
+      }
+    };
+    update();
+    if (typeof ResizeObserver !== 'undefined') {
+      const obs = new ResizeObserver(update);
+      obs.observe(el);
+      return () => obs.disconnect();
+    }
+    window.addEventListener('resize', update);
+    return () => window.removeEventListener('resize', update);
+  }, [photo.id, draftRecipe.rotate90, draftRecipe.straightenDeg]);
 
   const safe = useMemo(
     () =>
@@ -122,6 +155,17 @@ export function CropWorkspace({
   const widthPct = crop.width * 100;
   const heightPct = crop.height * 100;
 
+  // PM-007 adaptive corner inset:
+  // On normal/large boxes (minDim >= 72px), extend 18px inward so clicking anywhere along the 14px white L-bracket resizes cleanly.
+  // On micro boxes (e.g. 25x19px), shrink inward overlap down to 2px so the box interior remains completely unobstructed for moving.
+  const boxScreenW = frameSizePx.width * crop.width;
+  const boxScreenH = frameSizePx.height * crop.height;
+  const minBoxDim = Math.min(boxScreenW, boxScreenH);
+  const handleInsetPx = Math.max(
+    2,
+    Math.min(18, Math.floor((minBoxDim - 20) / 2)),
+  );
+
   return (
     <div className="pm-crop-stage-wrap" data-testid="crop-workspace">
       <div className="pm-crop-frame-box" ref={frameBoxRef}>
@@ -150,15 +194,18 @@ export function CropWorkspace({
           />
         </svg>
 
-        {/* Interactive crop selection box: entire interior stays unobstructed for moving even on tiny selections (PM-007) */}
+        {/* Interactive crop selection box: adaptive corner handles keep both visible L-brackets & micro-crop center responsive (PM-007) */}
         <div
           className="pm-crop-box"
-          style={{
-            left: `${leftPct}%`,
-            top: `${topPct}%`,
-            width: `${widthPct}%`,
-            height: `${heightPct}%`,
-          }}
+          style={
+            {
+              left: `${leftPct}%`,
+              top: `${topPct}%`,
+              width: `${widthPct}%`,
+              height: `${heightPct}%`,
+              '--handle-inset': `${handleInsetPx}px`,
+            } as CSSProperties
+          }
           role="region"
           aria-label={`裁剪取景框，${cropPx.width} 乘 ${cropPx.height} 像素`}
           data-testid="crop-box"

@@ -151,6 +151,7 @@ interface LiveThumbCanvasProps {
   photo: SourcePhoto;
   rotate90: 0 | 1 | 2 | 3;
   straightenDeg: number;
+  autoExposureEv: number;
   cropLeft: number;
   cropTop: number;
   cropWidth: number;
@@ -168,6 +169,7 @@ const LiveThumbCanvas = memo(function LiveThumbCanvas({
   photo,
   rotate90,
   straightenDeg,
+  autoExposureEv,
   cropLeft,
   cropTop,
   cropWidth,
@@ -189,6 +191,7 @@ const LiveThumbCanvas = memo(function LiveThumbCanvas({
       version: 1,
       rotate90,
       straightenDeg,
+      autoExposureEv,
       crop: {
         left: cropLeft,
         top: cropTop,
@@ -213,6 +216,7 @@ const LiveThumbCanvas = memo(function LiveThumbCanvas({
     photo,
     rotate90,
     straightenDeg,
+    autoExposureEv,
     cropLeft,
     cropTop,
     cropWidth,
@@ -288,6 +292,7 @@ export function FilterPanel({
                   photo={photo}
                   rotate90={recipe.rotate90}
                   straightenDeg={recipe.straightenDeg}
+                  autoExposureEv={recipe.autoExposureEv}
                   cropLeft={recipe.crop.left}
                   cropTop={recipe.crop.top}
                   cropWidth={recipe.crop.width}
@@ -468,6 +473,7 @@ export function FramePanel({
                   photo={photo}
                   rotate90={recipe.rotate90}
                   straightenDeg={recipe.straightenDeg}
+                  autoExposureEv={recipe.autoExposureEv}
                   cropLeft={recipe.crop.left}
                   cropTop={recipe.crop.top}
                   cropWidth={recipe.crop.width}

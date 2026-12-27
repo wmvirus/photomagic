@@ -75,6 +75,7 @@ export interface EditRecipe {
   version: 1;
   rotate90: 0 | 1 | 2 | 3;
   straightenDeg: number;
+  autoExposureEv: number;
   crop: NormalizedCropRect;
   filterId: string;
   filterVersion: number;
@@ -95,6 +96,7 @@ export function createDefaultRecipe(): EditRecipe {
     version: 1,
     rotate90: 0,
     straightenDeg: 0,
+    autoExposureEv: 0,
     crop: { left: 0, top: 0, width: 1, height: 1 },
     filterId: 'original',
     filterVersion: 1,
@@ -109,6 +111,50 @@ export function createDefaultRecipe(): EditRecipe {
       widthPct: 6,
     },
   };
+}
+
+export type AutoSkipReason =
+  | 'within-threshold'
+  | 'low-confidence'
+  | 'conflicting-lines'
+  | 'out-of-range'
+  | 'excessive-crop'
+  | 'sloped-or-perspective'
+  | 'night-scene'
+  | 'backlight-or-silhouette'
+  | 'highlight-clipping-risk'
+  | 'analysis-error';
+
+export interface AutoStraightenSuggestion {
+  suggestedDeg: number;
+  confidence: number;
+  retainedAreaRatio: number;
+  recommended: boolean;
+  skipReason?: AutoSkipReason;
+  detail: string;
+}
+
+export interface AutoExposureSuggestion {
+  suggestedEv: number;
+  confidence: number;
+  recommended: boolean;
+  skipReason?: AutoSkipReason;
+  detail: string;
+}
+
+export interface AutoAnalysisResult {
+  photoId: string;
+  analysisVersion: number;
+  status: 'pending' | 'ready' | 'failed';
+  straighten: AutoStraightenSuggestion;
+  exposure: AutoExposureSuggestion;
+  straightenEnabled: boolean;
+  exposureEnabled: boolean;
+  userTookOverStraighten: boolean;
+  userTookOverExposure: boolean;
+  pendingSuggestionOnly: boolean;
+  errorMessage?: string;
+  analysisMs: number;
 }
 
 export interface ExportOptions {

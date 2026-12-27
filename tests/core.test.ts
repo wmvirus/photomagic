@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import {
   detectFormatFromBytes,
@@ -36,6 +37,10 @@ import {
   getFilterDefinition,
   isColorStageIdentity,
 } from '../src/core/filters';
+import {
+  analyzeExposureFromRgba,
+  analyzeStraightenFromRgba,
+} from '../src/core/autoAdjust';
 import { isSameNormalizedFilename } from '../src/core/save';
 import {
   commitRecipeChange,
@@ -511,5 +516,122 @@ describe('conversion notices', () => {
       filename: 'test_PhotoMagic_001.png',
     });
     expect(pngNotices.map((n) => n.id)).not.toContain('alpha-fill');
+  });
+});
+
+function loadSampleRgba280(name: string): {
+  width: number;
+  height: number;
+  data: Uint8ClampedArray;
+} {
+  const fullPath = resolve(SAMPLES_DIR, name);
+  const raw = execFileSync(
+    'python',
+    [
+      '-c',
+      `import base64, json, sys; from PIL import Image
+im = Image.open(sys.argv[1]).convert("RGBA")
+im.thumbnail((280, 280), Image.Resampling.LANCZOS)
+print(json.dumps({"w": im.width, "h": im.height, "b64": base64.b64encode(im.tobytes()).decode("ascii")}))`,
+      fullPath,
+    ],
+    { encoding: 'utf-8' },
+  );
+  const parsed = JSON.parse(raw.trim());
+  const buf = Buffer.from(parsed.b64, 'base64');
+  return {
+    width: parsed.w,
+    height: parsed.h,
+    data: new Uint8ClampedArray(buf.buffer, buf.byteOffset, buf.byteLength),
+  };
+}
+
+describe('M3 conservative auto straighten & exposure evaluation (T14, T15)', () => {
+  it('T14: accurately straightens +/-2° sea horizon & front building within <= 0.5° residual and skips upright controls', () => {
+    const sea0 = loadSampleRgba280('s3_sea_0.jpg');
+    const sea0Res = analyzeStraightenFromRgba(sea0.data, sea0.width, sea0.height);
+    expect(sea0Res.recommended).toBe(false);
+    expect(Math.abs(sea0Res.suggestedDeg)).toBeLessThan(0.4);
+
+    const seaCw2 = loadSampleRgba280('s3_sea_cw2.jpg');
+    const seaCw2Res = analyzeStraightenFromRgba(seaCw2.data, seaCw2.width, seaCw2.height);
+    expect(seaCw2Res.recommended).toBe(true);
+    expect(Math.abs(seaCw2Res.suggestedDeg - -2.0)).toBeLessThanOrEqual(0.5);
+
+    const seaCcw2 = loadSampleRgba280('s3_sea_ccw2.jpg');
+    const seaCcw2Res = analyzeStraightenFromRgba(seaCcw2.data, seaCcw2.width, seaCcw2.height);
+    expect(seaCcw2Res.recommended).toBe(true);
+    expect(Math.abs(seaCcw2Res.suggestedDeg - 2.0)).toBeLessThanOrEqual(0.5);
+
+    const bld0 = loadSampleRgba280('s3_building_0.jpg');
+    const bld0Res = analyzeStraightenFromRgba(bld0.data, bld0.width, bld0.height);
+    expect(bld0Res.recommended).toBe(false);
+
+    const bldCw2 = loadSampleRgba280('s3_building_cw2.jpg');
+    const bldCw2Res = analyzeStraightenFromRgba(bldCw2.data, bldCw2.width, bldCw2.height);
+    expect(bldCw2Res.recommended).toBe(true);
+    expect(Math.abs(bldCw2Res.suggestedDeg - -2.0)).toBeLessThanOrEqual(0.5);
+
+    const bldCcw2 = loadSampleRgba280('s3_building_ccw2.jpg');
+    const bldCcw2Res = analyzeStraightenFromRgba(bldCcw2.data, bldCcw2.width, bldCcw2.height);
+    expect(bldCcw2Res.recommended).toBe(true);
+    expect(Math.abs(bldCcw2Res.suggestedDeg - 2.0)).toBeLessThanOrEqual(0.5);
+  });
+
+  it('T15: conservatively skips S4 hillside, stairs, upward perspective building, intentional 8° tilt, and close-up pet', () => {
+    for (const sample of [
+      's4_hillside.jpg',
+      's4_stairs.jpg',
+      's4_upward_building.jpg',
+      's4_intentional_tilt.jpg',
+      's4_pet_closeup.jpg',
+    ]) {
+      const img = loadSampleRgba280(sample);
+      const res = analyzeStraightenFromRgba(img.data, img.width, img.height);
+      expect(res.recommended, `Expected skip for ${sample}, got ${JSON.stringify(res)}`).toBe(false);
+      expect(res.suggestedDeg).toBe(0);
+    }
+  });
+
+  it('T15: lifts mildly underexposed daylight conservatively while skipping normal daylight, night city, and backlight silhouette', () => {
+    const norm = loadSampleRgba280('s5_daylight_normal.jpg');
+    const normRes = analyzeExposureFromRgba(norm.data, norm.width, norm.height);
+    expect(normRes.recommended).toBe(false);
+
+    const under = loadSampleRgba280('s5_daylight_underexposed.jpg');
+    const underRes = analyzeExposureFromRgba(under.data, under.width, under.height);
+    expect(underRes.recommended).toBe(true);
+    expect(underRes.suggestedEv).toBeGreaterThanOrEqual(0.2);
+    expect(underRes.suggestedEv).toBeLessThanOrEqual(0.5);
+
+    const night = loadSampleRgba280('s5_night_city.jpg');
+    const nightRes = analyzeExposureFromRgba(night.data, night.width, night.height);
+    expect(nightRes.recommended).toBe(false);
+    expect(nightRes.skipReason).toBe('night-scene');
+
+    const back = loadSampleRgba280('s5_backlight_silhouette.jpg');
+    const backRes = analyzeExposureFromRgba(back.data, back.width, back.height);
+    expect(backRes.recommended).toBe(false);
+    expect(backRes.skipReason).toBe('backlight-or-silhouette');
+  });
+
+  it('PM-005: tracks recipe change accurately even after 60-entry undo history cap is reached', () => {
+    let h = createRecipeHistory();
+    for (let i = 1; i <= 62; i++) {
+      h = commitRecipeChange(h, {
+        ...h.present,
+        filterId: i % 2 === 0 ? 'clear' : 'silver',
+        filterIntensity: i % 2 === 0 ? 75 : 100,
+      });
+    }
+    expect(h.past.length).toBe(60);
+    const snapBefore = h.present;
+    h = replaceRecipeTransient(h, {
+      ...h.present,
+      adjustments: { ...h.present.adjustments, brightness: 31 },
+    });
+    const afterDrag = commitTransientDrag(h, snapBefore, h.present);
+    expect(afterDrag.past.length).toBe(60); // length unchanged at cap
+    expect(afterDrag.present.adjustments.brightness).toBe(31);
   });
 });

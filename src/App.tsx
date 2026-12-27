@@ -8,6 +8,7 @@ import {
   type DragEvent,
 } from 'react';
 import type {
+  AutoAnalysisResult,
   DetectedFormat,
   EditRecipe,
   ExportMimeType,
@@ -50,15 +51,21 @@ import {
   commitTransientDrag,
   createRecipeHistory,
   isRecipeModified,
+  recipesEqual,
   redoRecipeHistory,
   replaceRecipeTransient,
   resetRecipeInHistory,
   undoRecipeHistory,
   type RecipeHistoryState,
 } from './core/history';
+import {
+  analyzePhotoAutoAdjust,
+  createPendingAutoAnalysis,
+} from './core/autoAdjust';
 import { useTheme } from './hooks/useTheme';
 import { PhotoCanvas } from './components/PhotoCanvas';
 import { CropWorkspace } from './components/CropWorkspace';
+import { AutoAdjustBar } from './components/AutoAdjustBar';
 import {
   AdjustPanel,
   CropPanel,
@@ -106,6 +113,14 @@ type PendingReplaceAction =
   | { type: 'pick-photo' }
   | { type: 'pick-file' }
   | { type: 'drop'; file: File };
+
+interface PendingAutoCropConfirm {
+  nextEnabled: boolean;
+  beforeWidth: number;
+  beforeHeight: number;
+  afterWidth: number;
+  afterHeight: number;
+}
 
 interface LoadErrorState {
   title: string;
@@ -237,6 +252,13 @@ export function App() {
   const [recipeRevision, setRecipeRevision] = useState(0);
   const [lastSavedRevision, setLastSavedRevision] = useState<number>(0);
 
+  const [autoAnalysis, setAutoAnalysis] = useState<AutoAnalysisResult | null>(
+    null,
+  );
+  const [showAutoDrawer, setShowAutoDrawer] = useState(false);
+  const [pendingAutoCropConfirm, setPendingAutoCropConfirm] =
+    useState<PendingAutoCropConfirm | null>(null);
+
   const [view, setView] = useState<ViewMode>('landing');
   const [activeTool, setActiveTool] = useState<EditorTool>('filter');
   const [lastNonCropTool, setLastNonCropTool] = useState<
@@ -279,22 +301,41 @@ export function App() {
   const loadAbortRef = useRef<AbortController | null>(null);
   const exportRunIdRef = useRef(0);
   const exportAbortRef = useRef<AbortController | null>(null);
+  const autoRunIdRef = useRef(0);
+  const autoAbortRef = useRef<AbortController | null>(null);
   const nameTrackerRef = useRef(new CopyNameTracker());
   const currentPhotoRef = useRef<SourcePhoto | null>(null);
   const dragSnapshotRef = useRef<EditRecipe | null>(null);
   const latestRecipeRef = useRef<EditRecipe>(recipe);
   const recipeRevisionRef = useRef(recipeRevision);
+  const lastSavedRevisionRef = useRef(lastSavedRevision);
   const isExportingRef = useRef(isExporting);
+  const viewRef = useRef<ViewMode>(view);
+  const activeToolRef = useRef<EditorTool>(activeTool);
   const moreMenuRef = useRef<HTMLDivElement | null>(null);
+
+  // M3 takeover / manual override flags (ref-backed so delayed async callbacks read latest state immediately)
+  const userTookOverStraightenRef = useRef(false);
+  const userTookOverExposureRef = useRef(false);
+  const userDisabledStraightenRef = useRef(false);
+  const userDisabledExposureRef = useRef(false);
 
   currentPhotoRef.current = photo;
   latestRecipeRef.current = recipe;
   recipeRevisionRef.current = recipeRevision;
+  lastSavedRevisionRef.current = lastSavedRevision;
   isExportingRef.current = isExporting;
+  viewRef.current = view;
+  activeToolRef.current = activeTool;
 
   const setExportPhase = useCallback((next: ExportPhase) => {
     isExportingRef.current = next !== 'idle';
     setExportPhaseState(next);
+  }, []);
+
+  const bumpRevision = useCallback(() => {
+    recipeRevisionRef.current += 1;
+    setRecipeRevision(recipeRevisionRef.current);
   }, []);
 
   const saveCaps = useMemo(() => getSaveCapabilities(), []);
@@ -316,6 +357,7 @@ export function App() {
     return () => {
       loadAbortRef.current?.abort();
       exportAbortRef.current?.abort();
+      autoAbortRef.current?.abort();
       disposeSourcePhoto(currentPhotoRef.current);
     };
   }, []);
@@ -342,24 +384,21 @@ export function App() {
     };
   }, [showMoreMenu]);
 
-  /* ---------------- History & Slider Drag Helpers ---------------- */
-
-  const bumpRevision = useCallback(() => {
-    setRecipeRevision((r) => r + 1);
-  }, []);
+  /* ---------------- History & Slider Drag Helpers (PM-005 #2 fixed) ---------------- */
 
   const commitChange = useCallback(
     (updater: (prev: EditRecipe) => EditRecipe) => {
       setIsComparing(false);
       setHistory((prev) => {
-        const next = commitRecipeChange(prev, updater(prev.present));
-        if (next !== prev) {
-          setRecipeRevision((r) => r + 1);
+        const candidate = updater(prev.present);
+        if (recipesEqual(prev.present, candidate)) {
+          return prev;
         }
-        return next;
+        bumpRevision();
+        return commitRecipeChange(prev, candidate);
       });
     },
-    [],
+    [bumpRevision],
   );
 
   const handleSliderDragStart = useCallback(() => {
@@ -377,15 +416,16 @@ export function App() {
         );
       } else {
         setHistory((prev) => {
-          const next = commitRecipeChange(prev, updater(prev.present));
-          if (next !== prev) {
-            setRecipeRevision((r) => r + 1);
+          const candidate = updater(prev.present);
+          if (recipesEqual(prev.present, candidate)) {
+            return prev;
           }
-          return next;
+          bumpRevision();
+          return commitRecipeChange(prev, candidate);
         });
       }
     },
-    [],
+    [bumpRevision],
   );
 
   const handleSliderDragEnd = useCallback(() => {
@@ -394,54 +434,78 @@ export function App() {
     if (!snap) return;
     dragSnapshotRef.current = null;
     setHistory((prev) => {
-      const next = commitTransientDrag(prev, snap, prev.present);
-      if (next.past.length !== prev.past.length) {
-        setRecipeRevision((r) => r + 1);
+      // PM-005 #2: Determine real recipe change via recipesEqual(snap, prev.present),
+      // NEVER via past.length (which stops growing at the 60-entry history cap!).
+      const changed = !recipesEqual(snap, prev.present);
+      if (changed) {
+        bumpRevision();
+        if (prev.present.adjustments.brightness !== snap.adjustments.brightness) {
+          userTookOverExposureRef.current = true;
+          setAutoAnalysis((a) =>
+            a ? { ...a, userTookOverExposure: true } : a,
+          );
+        }
       }
-      return next;
+      return commitTransientDrag(prev, snap, prev.present);
     });
-  }, []);
+  }, [bumpRevision]);
 
   const handleUndo = useCallback(() => {
     if (activeTool === 'crop' || isExporting) return;
     setIsComparing(false);
     setHistory((prev) => {
       const next = undoRecipeHistory(prev);
-      if (next !== prev) {
-        setRecipeRevision((r) => r + 1);
+      if (next !== prev && !recipesEqual(prev.present, next.present)) {
+        bumpRevision();
       }
       return next;
     });
-  }, [activeTool, isExporting]);
+  }, [activeTool, isExporting, bumpRevision]);
 
   const handleRedo = useCallback(() => {
     if (activeTool === 'crop' || isExporting) return;
     setIsComparing(false);
     setHistory((prev) => {
       const next = redoRecipeHistory(prev);
-      if (next !== prev) {
-        setRecipeRevision((r) => r + 1);
+      if (next !== prev && !recipesEqual(prev.present, next.present)) {
+        bumpRevision();
       }
       return next;
     });
-  }, [activeTool, isExporting]);
+  }, [activeTool, isExporting, bumpRevision]);
 
   const handleResetPhoto = useCallback(() => {
     if (isExporting) return;
     setIsComparing(false);
     setShowMoreMenu(false);
+    setShowAutoDrawer(false);
     setCropDraft(null);
     if (activeTool === 'crop') {
       setActiveTool(lastNonCropTool);
     }
+    userDisabledStraightenRef.current = true;
+    userDisabledExposureRef.current = true;
+    userTookOverStraightenRef.current = false;
+    userTookOverExposureRef.current = false;
+    setAutoAnalysis((a) =>
+      a
+        ? {
+            ...a,
+            straightenEnabled: false,
+            exposureEnabled: false,
+            userTookOverStraighten: false,
+            userTookOverExposure: false,
+          }
+        : a,
+    );
     setHistory((prev) => {
       const next = resetRecipeInHistory(prev);
       if (next !== prev) {
-        setRecipeRevision((r) => r + 1);
+        bumpRevision();
       }
       return next;
     });
-  }, [activeTool, lastNonCropTool, isExporting]);
+  }, [activeTool, lastNonCropTool, isExporting, bumpRevision]);
 
   // Desktop keyboard shortcuts (Space compare, Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z / Ctrl+Y redo)
   useEffect(() => {
@@ -477,7 +541,8 @@ export function App() {
         !isButton &&
         activeTool !== 'crop' &&
         !pendingCropNav &&
-        !pendingReplaceAction
+        !pendingReplaceAction &&
+        !pendingAutoCropConfirm
       ) {
         e.preventDefault();
         setIsComparing((prev) => !prev);
@@ -492,9 +557,194 @@ export function App() {
     activeTool,
     pendingCropNav,
     pendingReplaceAction,
+    pendingAutoCropConfirm,
     handleUndo,
     handleRedo,
   ]);
+
+  /* ---------------- M3 Asynchronous Local Auto-Correction ---------------- */
+
+  const startAutoAnalysisForPhoto = useCallback((decoded: SourcePhoto) => {
+    autoAbortRef.current?.abort();
+    const controller = new AbortController();
+    autoAbortRef.current = controller;
+    const runId = ++autoRunIdRef.current;
+
+    userTookOverStraightenRef.current = false;
+    userTookOverExposureRef.current = false;
+    userDisabledStraightenRef.current = false;
+    userDisabledExposureRef.current = false;
+
+    setAutoAnalysis(createPendingAutoAnalysis(decoded.id));
+    setShowAutoDrawer(false);
+    setPendingAutoCropConfirm(null);
+
+    void analyzePhotoAutoAdjust(decoded, controller.signal)
+      .then((result) => {
+        // Strict T16 isolation: stale photo or cancelled run -> discard completely
+        if (
+          runId !== autoRunIdRef.current ||
+          currentPhotoRef.current?.id !== decoded.id
+        ) {
+          return;
+        }
+
+        // If user already entered preview/result, started exporting, or is actively cropping,
+        // store as pending opt-in suggestion ONLY — never silently mutate what user sees or exports!
+        const inProtectedMode =
+          viewRef.current !== 'viewer' ||
+          isExportingRef.current ||
+          activeToolRef.current === 'crop';
+
+        if (inProtectedMode) {
+          setAutoAnalysis({
+            ...result,
+            straightenEnabled: false,
+            exposureEnabled: false,
+            userTookOverStraighten: userTookOverStraightenRef.current,
+            userTookOverExposure: userTookOverExposureRef.current,
+            pendingSuggestionOnly: true,
+          });
+          return;
+        }
+
+        const current = latestRecipeRef.current;
+        const canApplyStraighten =
+          result.straighten.recommended &&
+          !userTookOverStraightenRef.current &&
+          !userDisabledStraightenRef.current &&
+          Math.abs(current.straightenDeg) < 1e-4 &&
+          isFullCrop(current.crop);
+
+        const canApplyExposure =
+          result.exposure.recommended &&
+          !userTookOverExposureRef.current &&
+          !userDisabledExposureRef.current &&
+          current.adjustments.brightness === 0;
+
+        setAutoAnalysis({
+          ...result,
+          straightenEnabled: canApplyStraighten,
+          exposureEnabled: canApplyExposure,
+          userTookOverStraighten: userTookOverStraightenRef.current,
+          userTookOverExposure: userTookOverExposureRef.current,
+          pendingSuggestionOnly: false,
+        });
+
+        if (canApplyStraighten || canApplyExposure) {
+          setHistory((prev) => {
+            const nextPresent: EditRecipe = {
+              ...prev.present,
+              straightenDeg: canApplyStraighten
+                ? result.straighten.suggestedDeg
+                : prev.present.straightenDeg,
+              autoExposureEv: canApplyExposure
+                ? result.exposure.suggestedEv
+                : prev.present.autoExposureEv,
+            };
+            // Replace present smoothly without polluting undo history or creating false unsaved prompt on untouched photo
+            return replaceRecipeTransient(prev, nextPresent);
+          });
+        }
+      })
+      .catch((err) => {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          return;
+        }
+        if (
+          runId !== autoRunIdRef.current ||
+          currentPhotoRef.current?.id !== decoded.id
+        ) {
+          return;
+        }
+        setAutoAnalysis({
+          ...createPendingAutoAnalysis(decoded.id),
+          status: 'failed',
+          errorMessage:
+            err instanceof Error ? err.message : '自动分析过程发生异常。',
+        });
+      });
+  }, []);
+
+  const applyAutoStraightenToggle = useCallback(
+    (nextEnabled: boolean) => {
+      if (!autoAnalysis || !autoAnalysis.straighten.recommended) return;
+      userDisabledStraightenRef.current = !nextEnabled;
+      userTookOverStraightenRef.current = false;
+      setAutoAnalysis((a) =>
+        a
+          ? {
+              ...a,
+              straightenEnabled: nextEnabled,
+              userTookOverStraighten: false,
+              pendingSuggestionOnly: false,
+            }
+          : a,
+      );
+      commitChange((prev) => ({
+        ...prev,
+        straightenDeg: nextEnabled ? autoAnalysis.straighten.suggestedDeg : 0,
+      }));
+    },
+    [autoAnalysis, commitChange],
+  );
+
+  const handleToggleAutoStraighten = useCallback(
+    (nextEnabled: boolean) => {
+      if (!photo || !autoAnalysis || !autoAnalysis.straighten.recommended) return;
+
+      // DESIGN.md: When user has a custom crop, preview framing impact before toggling auto straighten
+      if (!isFullCrop(recipe.crop)) {
+        const beforePlan = computeOutputDimensions(
+          photo.width,
+          photo.height,
+          recipe,
+        );
+        const candidateRecipe: EditRecipe = {
+          ...recipe,
+          straightenDeg: nextEnabled ? autoAnalysis.straighten.suggestedDeg : 0,
+        };
+        const afterPlan = computeOutputDimensions(
+          photo.width,
+          photo.height,
+          candidateRecipe,
+        );
+        setShowAutoDrawer(false);
+        setPendingAutoCropConfirm({
+          nextEnabled,
+          beforeWidth: beforePlan.photoWidth,
+          beforeHeight: beforePlan.photoHeight,
+          afterWidth: afterPlan.photoWidth,
+          afterHeight: afterPlan.photoHeight,
+        });
+        return;
+      }
+
+      applyAutoStraightenToggle(nextEnabled);
+    },
+    [photo, autoAnalysis, recipe, applyAutoStraightenToggle],
+  );
+
+  const handleToggleAutoExposure = useCallback(
+    (nextEnabled: boolean) => {
+      if (!autoAnalysis || !autoAnalysis.exposure.recommended) return;
+      userDisabledExposureRef.current = !nextEnabled;
+      setAutoAnalysis((a) =>
+        a
+          ? {
+              ...a,
+              exposureEnabled: nextEnabled,
+              pendingSuggestionOnly: false,
+            }
+          : a,
+      );
+      commitChange((prev) => ({
+        ...prev,
+        autoExposureEv: nextEnabled ? autoAnalysis.exposure.suggestedEv : 0,
+      }));
+    },
+    [autoAnalysis, commitChange],
+  );
 
   /* ---------------- File Picking & Decoding ---------------- */
 
@@ -508,7 +758,6 @@ export function App() {
 
   const handleFileLoad = useCallback(
     async (file: File, entrySource: SourcePhoto['entrySource']) => {
-      // PM-004: never allow photo loading while an export is in flight
       if (isExportingRef.current) return;
 
       loadAbortRef.current?.abort();
@@ -532,12 +781,22 @@ export function App() {
           return;
         }
 
-        // Invalidate any stale export task IDs when switching to a new photo
+        // Invalidate any stale export or auto-analysis tasks when switching to a new photo
         exportRunIdRef.current += 1;
+        autoAbortRef.current?.abort();
+        autoRunIdRef.current += 1;
 
         const prevPhoto = currentPhotoRef.current;
+        const freshRecipe = createDefaultRecipe();
+        currentPhotoRef.current = decoded;
+        latestRecipeRef.current = freshRecipe;
+        recipeRevisionRef.current = 0;
+        lastSavedRevisionRef.current = 0;
+        viewRef.current = 'viewer';
+        activeToolRef.current = 'filter';
+
         setPhoto(decoded);
-        setHistory(createRecipeHistory());
+        setHistory(createRecipeHistory(freshRecipe));
         setRecipeRevision(0);
         setLastSavedRevision(0);
         setActiveTool('filter');
@@ -559,6 +818,9 @@ export function App() {
         if (prevPhoto && prevPhoto.id !== decoded.id) {
           disposeSourcePhoto(prevPhoto);
         }
+
+        // Launch non-blocking local M3 auto-analysis
+        startAutoAnalysisForPhoto(decoded);
       } catch (err) {
         if (runId !== loadRunIdRef.current) {
           return;
@@ -589,7 +851,7 @@ export function App() {
         }
       }
     },
-    [],
+    [startAutoAnalysisForPhoto],
   );
 
   // PM-005: Unified guard for ALL photo-replace entry points (menu, result page, drag-drop)
@@ -597,6 +859,7 @@ export function App() {
     (action: PendingReplaceAction) => {
       if (isExportingRef.current) return;
       setShowMoreMenu(false);
+      setShowAutoDrawer(false);
 
       if (!hasUnsavedChanges) {
         if (action.type === 'pick-photo') {
@@ -631,8 +894,6 @@ export function App() {
     const action = pendingReplaceAction;
     setPendingReplaceAction(null);
     if (!action) return;
-    // Note: Do NOT wipe current recipe or crop draft here!
-    // If user cancels the picker or chooses a corrupt file, old edits remain 100% intact.
     if (action.type === 'pick-photo') {
       triggerPhotoPickerNow();
     } else if (action.type === 'pick-file') {
@@ -652,8 +913,10 @@ export function App() {
     setPendingReplaceAction(null);
     if (!action) return;
 
-    // If user had an uncommitted crop draft, apply it so Preview reflects their work
     if (draftHasChanges && cropDraft) {
+      if (Math.abs(cropDraft.straightenDeg - recipe.straightenDeg) > 1e-4) {
+        userTookOverStraightenRef.current = true;
+      }
       commitChange((prev) => ({
         ...prev,
         rotate90: cropDraft.rotate90,
@@ -673,6 +936,7 @@ export function App() {
     pendingReplaceAction,
     draftHasChanges,
     cropDraft,
+    recipe.straightenDeg,
     commitChange,
     lastNonCropTool,
   ]);
@@ -719,11 +983,9 @@ export function App() {
     (e: DragEvent) => {
       e.preventDefault();
       setIsDragging(false);
-      // PM-004: Ignore drops during active export
       if (isExportingRef.current) return;
       const file = e.dataTransfer?.files?.[0];
       if (file) {
-        // PM-005: Route drag-drop through the same unsaved-edits & crop-draft guard
         requestReplacePhoto({ type: 'drop', file });
       }
     },
@@ -750,6 +1012,7 @@ export function App() {
     (tool: EditorTool) => {
       if (!photo || isExporting) return;
       setShowMoreMenu(false);
+      setShowAutoDrawer(false);
       setIsComparing(false);
 
       if (tool === activeTool) return;
@@ -774,6 +1037,7 @@ export function App() {
   const handleOpenPreview = useCallback(() => {
     if (isExporting) return;
     setShowMoreMenu(false);
+    setShowAutoDrawer(false);
     if (draftHasChanges) {
       setPendingCropNav({ type: 'preview' });
       return;
@@ -788,17 +1052,30 @@ export function App() {
     setView('preview');
   }, [isExporting, draftHasChanges, activeTool, lastNonCropTool]);
 
+  const commitCropDraftValues = useCallback(
+    (draft: CropDraftState) => {
+      if (Math.abs(draft.straightenDeg - latestRecipeRef.current.straightenDeg) > 1e-4) {
+        userTookOverStraightenRef.current = true;
+        setAutoAnalysis((a) =>
+          a ? { ...a, userTookOverStraighten: true, straightenEnabled: false } : a,
+        );
+      }
+      commitChange((prev) => ({
+        ...prev,
+        rotate90: draft.rotate90,
+        straightenDeg: draft.straightenDeg,
+        crop: { ...draft.crop },
+      }));
+    },
+    [commitChange],
+  );
+
   const applyCropDraft = useCallback(() => {
     if (!cropDraft) return;
-    commitChange((prev) => ({
-      ...prev,
-      rotate90: cropDraft.rotate90,
-      straightenDeg: cropDraft.straightenDeg,
-      crop: { ...cropDraft.crop },
-    }));
+    commitCropDraftValues(cropDraft);
     setCropDraft(null);
     setActiveTool(lastNonCropTool);
-  }, [cropDraft, commitChange, lastNonCropTool]);
+  }, [cropDraft, commitCropDraftValues, lastNonCropTool]);
 
   const cancelCropDraft = useCallback(() => {
     setCropDraft(null);
@@ -807,12 +1084,7 @@ export function App() {
 
   const handleCropGuardApply = useCallback(() => {
     if (cropDraft) {
-      commitChange((prev) => ({
-        ...prev,
-        rotate90: cropDraft.rotate90,
-        straightenDeg: cropDraft.straightenDeg,
-        crop: { ...cropDraft.crop },
-      }));
+      commitCropDraftValues(cropDraft);
     }
     const nav = pendingCropNav;
     setCropDraft(null);
@@ -825,7 +1097,7 @@ export function App() {
     }
   }, [
     cropDraft,
-    commitChange,
+    commitCropDraftValues,
     pendingCropNav,
     lastNonCropTool,
     executePendingCropNav,
@@ -1004,7 +1276,6 @@ export function App() {
             filterIntensity: 0,
           };
         }
-        // Keep user's custom intensity if tapping already-active filter; otherwise apply exact thumbnail defaultIntensity
         const nextIntensity =
           prev.filterId === def.id ? prev.filterIntensity : def.defaultIntensity;
         return {
@@ -1030,6 +1301,12 @@ export function App() {
 
   const handleAdjustmentChange = useCallback(
     (key: 'brightness' | 'temperature' | 'vibrance', value: number) => {
+      if (key === 'brightness') {
+        userTookOverExposureRef.current = true;
+        setAutoAnalysis((a) =>
+          a && !a.userTookOverExposure ? { ...a, userTookOverExposure: true } : a,
+        );
+      }
       handleSliderTransientOrCommit((prev) => ({
         ...prev,
         adjustments: {
@@ -1178,22 +1455,25 @@ export function App() {
           return;
         }
 
-        const currentPlan = computeOutputDimensions(
+        // PM-008: Calculate fallback based on the ACTUAL ATTEMPTED dimensions (including opts?.maxLongEdge)
+        // so consecutive failures strictly decrease and never suggest the same failing size repeatedly!
+        const attemptedPlan = computeOutputDimensions(
           photo.width,
           photo.height,
           recipeSnapshot,
+          opts?.maxLongEdge,
         );
         const isFormatMismatch =
           err instanceof ExportRenderError && err.code === 'FORMAT_MISMATCH';
 
-        // PM-008: Only offer downscale when fallback dimensions are strictly smaller than current dimensions
         let suggestedMaxLongEdge: number | undefined;
         let suggestedWidth: number | undefined;
         let suggestedHeight: number | undefined;
         if (!isFormatMismatch) {
-          const candidateEdge =
-            (err instanceof ExportRenderError && err.suggestedMaxLongEdge) ||
-            suggestFallbackLongEdge(currentPlan.width, currentPlan.height);
+          const candidateEdge = suggestFallbackLongEdge(
+            attemptedPlan.width,
+            attemptedPlan.height,
+          );
           if (candidateEdge !== undefined) {
             const fallbackPlan = computeOutputDimensions(
               photo.width,
@@ -1203,8 +1483,8 @@ export function App() {
             );
             if (
               fallbackPlan.downscaled &&
-              (fallbackPlan.width < currentPlan.width ||
-                fallbackPlan.height < currentPlan.height)
+              (fallbackPlan.width < attemptedPlan.width ||
+                fallbackPlan.height < attemptedPlan.height)
             ) {
               suggestedMaxLongEdge = candidateEdge;
               suggestedWidth = fallbackPlan.width;
@@ -1237,7 +1517,6 @@ export function App() {
         return;
       }
 
-      // PM-004: Transition to OS delivery phase (not cancellable from inside web app)
       setExportPhase('delivering');
       setExportStageText('副本已生成，请在系统窗口中完成或取消保存…');
       const outcome = await deliverExportArtifact(
@@ -1246,7 +1525,6 @@ export function App() {
         { sourceFileName: photo.fileName },
       );
 
-      // PM-004: Re-verify task ownership after OS delivery resolves
       if (!isExportRunStillValid(runId, taskPhotoId, taskRevision)) {
         return;
       }
@@ -1255,14 +1533,12 @@ export function App() {
       setExportStageText('');
       setExportOutcome(outcome);
 
-      const deliveredOk =
-        outcome.status === 'confirmed-saved' ||
-        outcome.status === 'handed-to-system' ||
-        outcome.status === 'handed-to-download';
-
-      if (deliveredOk) {
+      // PM-005 #1: ONLY confirmed disk write ('confirmed-saved') marks revision saved & auto-replaces!
+      // Unconfirmed browser downloads ('handed-to-download') & OS share sheets ('handed-to-system')
+      // preserve current photo A, its undo history, and pending B until user explicitly confirms!
+      if (outcome.status === 'confirmed-saved') {
+        lastSavedRevisionRef.current = taskRevision;
         setLastSavedRevision(taskRevision);
-        // PM-005: If user chose "另存后更换" with a dropped file, load it immediately after save succeeds
         if (afterSaveReplace?.type === 'drop') {
           const nextFile = afterSaveReplace.file;
           setAfterSaveReplace(null);
@@ -1280,10 +1556,10 @@ export function App() {
       afterSaveReplace,
       isExportRunStillValid,
       handleFileLoad,
+      setExportPhase,
     ],
   );
 
-  // PM-004: In-app cancel only applies to encoding phase; OS delivery phase shows no false cancel button
   const handleCancelExport = useCallback(() => {
     if (exportPhase !== 'encoding') return;
     exportRunIdRef.current += 1;
@@ -1291,7 +1567,7 @@ export function App() {
     exportAbortRef.current = null;
     setExportPhase('idle');
     setExportStageText('');
-  }, [exportPhase]);
+  }, [exportPhase, setExportPhase]);
 
   const handleRedeliverArtifact = useCallback(
     async (preferredMethod: 'auto' | 'download' | 'web-share') => {
@@ -1316,12 +1592,9 @@ export function App() {
       setExportStageText('');
       setExportOutcome(outcome);
 
-      const deliveredOk =
-        outcome.status === 'confirmed-saved' ||
-        outcome.status === 'handed-to-system' ||
-        outcome.status === 'handed-to-download';
-
-      if (deliveredOk) {
+      // PM-005 #1: Same strict rule on retry delivery — only 'confirmed-saved' auto-switches!
+      if (outcome.status === 'confirmed-saved') {
+        lastSavedRevisionRef.current = taskRevision;
         setLastSavedRevision(taskRevision);
         if (afterSaveReplace?.type === 'drop') {
           const nextFile = afterSaveReplace.file;
@@ -1336,11 +1609,14 @@ export function App() {
       afterSaveReplace,
       isExportRunStillValid,
       handleFileLoad,
+      setExportPhase,
     ],
   );
 
-  const handleContinueAfterSaveReplace = useCallback(() => {
+  const handleConfirmSavedAndReplace = useCallback(() => {
     const action = afterSaveReplace;
+    lastSavedRevisionRef.current = recipeRevisionRef.current;
+    setLastSavedRevision(recipeRevisionRef.current);
     setAfterSaveReplace(null);
     if (!action) return;
     if (action.type === 'pick-photo') {
@@ -1363,7 +1639,9 @@ export function App() {
   const activeStageRecipe = isComparing ? ORIGINAL_RECIPE : recipe;
   const activeFilterName = getFilterDefinition(recipe.filterId).name;
 
-  void bumpRevision;
+  const isUnconfirmedHandoff =
+    exportOutcome?.status === 'handed-to-download' ||
+    exportOutcome?.status === 'handed-to-system';
 
   return (
     <div
@@ -1530,10 +1808,10 @@ export function App() {
           </main>
         )}
 
-        {/* 2. M2 Single-Photo Editor */}
+        {/* 2. M2/M3 Single-Photo Editor */}
         {view === 'viewer' && photo && plannedDimensions && (
           <main className="pm-editor-layout" data-testid="view-viewer">
-            {/* Left / Top column: Photo stage + Compare / History bar */}
+            {/* Left / Top column: Photo stage + M3 Auto summary + Compare / History bar */}
             <div className="pm-editor-canvas-col">
               <div className="pm-stage">
                 {activeTool === 'crop' && cropDraft ? (
@@ -1564,6 +1842,20 @@ export function App() {
                   </div>
                 )}
               </div>
+
+              {/* M3 Compact Single-Line Auto-Correction Summary & Drawer */}
+              {activeTool !== 'crop' && (
+                <AutoAdjustBar
+                  analysis={autoAnalysis}
+                  recipe={recipe}
+                  disabled={isExporting}
+                  isOpen={showAutoDrawer}
+                  onToggleOpen={() => setShowAutoDrawer((prev) => !prev)}
+                  onClose={() => setShowAutoDrawer(false)}
+                  onToggleStraighten={handleToggleAutoStraighten}
+                  onToggleExposure={handleToggleAutoExposure}
+                />
+              )}
 
               {/* Action bar: Compare on left, subtle dimensions center, Undo / Redo / More on right */}
               <div className="pm-action-bar">
@@ -1786,7 +2078,7 @@ export function App() {
           </main>
         )}
 
-        {/* 3. Export Preview Screen (Simplified: key risks visible, routine details folded, primary save CTA above fold) */}
+        {/* 3. Export Preview Screen */}
         {view === 'preview' && photo && plannedDimensions && (
           <main className="pm-export-layout" data-testid="view-preview">
             <div className="pm-export-preview-stage">
@@ -1813,8 +2105,8 @@ export function App() {
                   data-testid="save-then-replace-banner"
                 >
                   {afterSaveReplace.type === 'drop'
-                    ? `另存当前副本后，将自动打开「${afterSaveReplace.file.name}」。`
-                    : '另存当前副本后，可继续选择新照片。'}
+                    ? `另存并确认当前副本后，将更换为「${afterSaveReplace.file.name}」。`
+                    : '另存并确认当前副本后，可继续选择新照片。'}
                 </div>
               )}
 
@@ -1860,7 +2152,7 @@ export function App() {
               {photo.hasAlpha && (
                 <div>
                   <div className="pm-alpha-switch-label">
-                    检测到透明背景，请选择输出方式
+                    检测到透明通道，请选择输出方式
                   </div>
                   <div
                     className="pm-format-switch"
@@ -1891,7 +2183,7 @@ export function App() {
                 </div>
               )}
 
-              {/* Important conversion risks (P3/HDR/Live/alpha fill) stay prominently visible */}
+              {/* Important conversion risks stay prominently visible */}
               <div className="pm-notices" data-testid="conversion-notices">
                 {warningNotices.map((notice) => (
                   <div
@@ -1904,7 +2196,7 @@ export function App() {
                 ))}
               </div>
 
-              {/* Primary Save Action positioned prominently above fold on short phones */}
+              {/* Primary Save Action prominently above fold */}
               <div className="pm-export-actions">
                 <button
                   type="button"
@@ -2125,6 +2417,19 @@ export function App() {
                     </div>
                   </div>
 
+                  {/* PM-005 #1: Honest unconfirmed-handoff guard when replacing photo after download/share */}
+                  {isUnconfirmedHandoff && afterSaveReplace && (
+                    <div
+                      className="pm-notice pm-notice--warning"
+                      data-testid="unconfirmed-replace-notice"
+                    >
+                      <div className="pm-notice-title">请先核对副本是否已保存</div>
+                      <div>
+                        网页无法确认系统或浏览器是否已实际写入文件；为避免丢失当前编辑，已暂时保留当前照片与撤销记录。确认副本无误后再点击下方继续换图。
+                      </div>
+                    </div>
+                  )}
+
                   {exportOutcome.artifact && (
                     <div>
                       <div className="pm-spec-row">
@@ -2193,15 +2498,40 @@ export function App() {
                         </>
                       )}
 
-                    {exportOutcome.status !== 'cancelled' &&
-                      exportOutcome.status !== 'failed' &&
-                      exportOutcome.status !== 'blocked-same-name' &&
+                    {/* PM-005 #1: Explicit user confirmation before replacing photo on unconfirmed download/share */}
+                    {isUnconfirmedHandoff && afterSaveReplace && (
+                      <>
+                        <button
+                          type="button"
+                          className="pm-cta-pill pm-cta-pill--lg"
+                          onClick={handleConfirmSavedAndReplace}
+                          data-testid="btn-confirm-saved-replace"
+                        >
+                          确认已保存，继续换图
+                        </button>
+                        {exportOutcome.artifact && (
+                          <button
+                            type="button"
+                            className="pm-btn-secondary"
+                            onClick={() =>
+                              void handleRedeliverArtifact('download')
+                            }
+                            data-testid="btn-retry-unconfirmed-download"
+                          >
+                            重试下载
+                          </button>
+                        )}
+                      </>
+                    )}
+
+                    {/* Confirmed picker save with pending pick-photo / pick-file */}
+                    {exportOutcome.status === 'confirmed-saved' &&
                       afterSaveReplace && (
                         <button
                           type="button"
                           className="pm-cta-pill pm-cta-pill--lg"
-                          onClick={handleContinueAfterSaveReplace}
-                          data-testid="btn-continue-replace-after-save"
+                          onClick={handleConfirmSavedAndReplace}
+                          data-testid="btn-confirm-saved-replace"
                         >
                           继续选择新照片
                         </button>
@@ -2329,6 +2659,54 @@ export function App() {
         </div>
       )}
 
+      {/* M3 Auto-Straighten Crop Framing Impact Confirm Dialog */}
+      {pendingAutoCropConfirm && (
+        <div
+          className="pm-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="取景范围变化确认"
+          data-testid="auto-straighten-crop-dialog"
+        >
+          <div className="pm-overlay-card pm-guard-card">
+            <h2 className="pm-overlay-title">
+              {pendingAutoCropConfirm.nextEnabled
+                ? '开启自动摆正将改变当前取景'
+                : '关闭自动摆正将改变当前取景'}
+            </h2>
+            <p className="pm-overlay-sub">
+              当前照片包含自定义裁剪，切换自动摆正会使裁后画面尺寸从{' '}
+              {pendingAutoCropConfirm.beforeWidth} ×{' '}
+              {pendingAutoCropConfirm.beforeHeight} px 变为{' '}
+              {pendingAutoCropConfirm.afterWidth} ×{' '}
+              {pendingAutoCropConfirm.afterHeight} px。
+            </p>
+            <div className="pm-guard-actions">
+              <button
+                type="button"
+                className="pm-cta-pill pm-cta-pill--lg"
+                onClick={() => {
+                  const next = pendingAutoCropConfirm.nextEnabled;
+                  setPendingAutoCropConfirm(null);
+                  applyAutoStraightenToggle(next);
+                }}
+                data-testid="btn-auto-crop-confirm"
+              >
+                确认切换
+              </button>
+              <button
+                type="button"
+                className="pm-btn-ghost"
+                onClick={() => setPendingAutoCropConfirm(null)}
+                data-testid="btn-auto-crop-cancel"
+              >
+                取消
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Uncommitted Crop Draft Guard Dialog (tool switch / preview) */}
       {pendingCropNav && (
         <div
@@ -2387,7 +2765,7 @@ export function App() {
             <p className="pm-overlay-sub">
               {draftHasChanges
                 ? '包含尚未确认的裁剪或拉直调整，更换照片将清空本次编辑记录（原图文件不受影响）。'
-                : '更换照片将清空本次未另存的编辑记录（原图文件不受影响）。'}
+                : '更换照片将清空本次未确认另存的编辑记录（原图文件不受影响）。'}
             </p>
             <div className="pm-guard-actions">
               <button
@@ -2444,7 +2822,7 @@ export function App() {
         </div>
       )}
 
-      {/* Exporting overlay (PM-004: honest phase distinction, cancel only during local encoding) */}
+      {/* Exporting overlay */}
       {isExporting && (
         <div
           className="pm-overlay"

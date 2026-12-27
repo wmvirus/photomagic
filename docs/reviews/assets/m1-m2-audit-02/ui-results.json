@@ -1,0 +1,138 @@
+{
+  "browser": "160.0.8195.45",
+  "screen-long": [
+    {
+      "width": 320,
+      "height": 568,
+      "saveBottom": 452,
+      "fullVisible": true,
+      "afterScroll": 452,
+      "pageWidth": 320
+    },
+    {
+      "width": 375,
+      "height": 667,
+      "saveBottom": 467,
+      "fullVisible": true,
+      "afterScroll": 467,
+      "pageWidth": 375
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "saveBottom": 564,
+      "fullVisible": true,
+      "afterScroll": 564,
+      "pageWidth": 390
+    },
+    {
+      "width": 768,
+      "height": 375,
+      "saveBottom": 365,
+      "fullVisible": true,
+      "afterScroll": 365,
+      "pageWidth": 768
+    },
+    {
+      "width": 844,
+      "height": 390,
+      "saveBottom": 284,
+      "fullVisible": true,
+      "afterScroll": 284,
+      "pageWidth": 844
+    }
+  ],
+  "screen-alpha": [
+    {
+      "width": 320,
+      "height": 568,
+      "saveBottom": 551,
+      "fullVisible": true,
+      "afterScroll": 551,
+      "pageWidth": 320
+    },
+    {
+      "width": 375,
+      "height": 667,
+      "saveBottom": 566,
+      "fullVisible": true,
+      "afterScroll": 566,
+      "pageWidth": 375
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "saveBottom": 666,
+      "fullVisible": true,
+      "afterScroll": 666,
+      "pageWidth": 390
+    },
+    {
+      "width": 768,
+      "height": 375,
+      "saveBottom": 477,
+      "fullVisible": false,
+      "afterScroll": 305,
+      "pageWidth": 768
+    },
+    {
+      "width": 844,
+      "height": 390,
+      "saveBottom": 387,
+      "fullVisible": true,
+      "afterScroll": 387,
+      "pageWidth": 844
+    }
+  ],
+  "screen-wide": [
+    {
+      "width": 320,
+      "height": 568,
+      "saveBottom": 557,
+      "fullVisible": true,
+      "afterScroll": 557,
+      "pageWidth": 320
+    },
+    {
+      "width": 375,
+      "height": 667,
+      "saveBottom": 570,
+      "fullVisible": true,
+      "afterScroll": 570,
+      "pageWidth": 375
+    },
+    {
+      "width": 390,
+      "height": 844,
+      "saveBottom": 669,
+      "fullVisible": true,
+      "afterScroll": 669,
+      "pageWidth": 390
+    },
+    {
+      "width": 768,
+      "height": 375,
+      "saveBottom": 466,
+      "fullVisible": false,
+      "afterScroll": 305,
+      "pageWidth": 768
+    },
+    {
+      "width": 844,
+      "height": 390,
+      "saveBottom": 389,
+      "fullVisible": true,
+      "afterScroll": 389,
+      "pageWidth": 844
+    }
+  ],
+  "cancel-before-retry": {
+    "cancel": false,
+    "guard": false,
+    "overlay": true,
+    "writes": 1,
+    "message": "副本已写入所选位置",
+    "dims": "1600 × 1200",
+    "intensity": "100%"
+  }
+}

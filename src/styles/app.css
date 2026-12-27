@@ -443,6 +443,204 @@ button:disabled {
   pointer-events: none;
 }
 
+/* ==================== M3 Auto-Correction Summary & Drawer ==================== */
+
+.pm-auto-bar-wrap {
+  position: relative;
+  display: flex;
+  justify-content: center;
+  padding: 0 0 2px;
+  flex-shrink: 0;
+}
+
+.pm-auto-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 28px;
+  max-width: 100%;
+  padding: 3px 11px;
+  border-radius: 999px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 500;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.pm-auto-pill:hover:not(:disabled) {
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
+.pm-auto-pill--active {
+  background-color: var(--accent-soft);
+  border-color: transparent;
+  color: var(--accent-text);
+}
+
+.pm-auto-pill--warn {
+  background-color: var(--warning-bg);
+  border-color: var(--warning-border);
+  color: var(--warning-text);
+}
+
+.pm-auto-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--text-muted);
+  flex-shrink: 0;
+}
+
+.pm-auto-pill--active .pm-auto-dot {
+  background-color: var(--accent);
+}
+
+.pm-auto-pill--pending .pm-auto-dot {
+  background-color: var(--accent);
+  animation: pm-pulse 1.1s ease-in-out infinite;
+}
+
+.pm-auto-pill--warn .pm-auto-dot {
+  background-color: var(--warning-text);
+}
+
+@keyframes pm-pulse {
+  0%,
+  100% {
+    opacity: 0.35;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.pm-auto-pill-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pm-auto-chevron {
+  font-size: 10px;
+  opacity: 0.7;
+}
+
+.pm-auto-drawer {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 32;
+  width: min(350px, calc(100vw - 32px));
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-subtle);
+  border-radius: 16px;
+  padding: 12px 14px;
+  box-shadow: 0 10px 30px rgba(16, 18, 22, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.pm-auto-pending-hint {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--accent-text);
+  background-color: var(--accent-soft);
+  padding: 7px 9px;
+  border-radius: 10px;
+}
+
+.pm-auto-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pm-auto-row + .pm-auto-row {
+  padding-top: 9px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.pm-auto-row-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.pm-auto-item-title {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--text-primary);
+  margin-bottom: 2px;
+}
+
+.pm-auto-val-tag {
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background-color: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.pm-auto-takeover-tag {
+  font-size: 11px;
+  font-weight: 500;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background-color: var(--bg-surface-subtle);
+  color: var(--text-secondary);
+}
+
+.pm-auto-item-desc {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.pm-auto-fail-note {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pm-switch {
+  position: relative;
+  width: 44px;
+  height: 26px;
+  border-radius: 999px;
+  background-color: var(--border-strong);
+  padding: 3px;
+  flex-shrink: 0;
+  transition: background-color 150ms ease;
+}
+
+.pm-switch--on {
+  background-color: var(--accent);
+}
+
+.pm-switch-thumb {
+  display: block;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background-color: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+  transition: transform 150ms ease;
+}
+
+.pm-switch--on .pm-switch-thumb {
+  transform: translateX(18px);
+}
+
 /* Action Bar: Compare | Dimensions | Undo / Redo / More */
 .pm-action-bar {
   display: flex;
@@ -676,8 +874,9 @@ button:disabled {
   border-right-width: 3px;
 }
 
-/* PM-007: 44x44 corner hit targets extend OUTWARD (only 4px overlap on the tip)
-   so even a 24x18 px micro-crop box keeps its interior unobstructed for moving. */
+/* PM-007: Adaptive 44x44 corner hit targets driven by --handle-inset (18px on normal boxes
+   so clicking anywhere along the 14px visible white L-bracket resizes; shrinks to 2px on micro boxes
+   so the interior remains completely unobstructed for moving). */
 .pm-crop-handle {
   position: absolute;
   width: 44px;
@@ -688,26 +887,26 @@ button:disabled {
 }
 
 .pm-crop-handle--tl {
-  top: -40px;
-  left: -40px;
+  top: calc(var(--handle-inset, 18px) - 44px);
+  left: calc(var(--handle-inset, 18px) - 44px);
   cursor: nwse-resize;
 }
 
 .pm-crop-handle--tr {
-  top: -40px;
-  right: -40px;
+  top: calc(var(--handle-inset, 18px) - 44px);
+  right: calc(var(--handle-inset, 18px) - 44px);
   cursor: nesw-resize;
 }
 
 .pm-crop-handle--bl {
-  bottom: -40px;
-  left: -40px;
+  bottom: calc(var(--handle-inset, 18px) - 44px);
+  left: calc(var(--handle-inset, 18px) - 44px);
   cursor: nesw-resize;
 }
 
 .pm-crop-handle--br {
-  bottom: -40px;
-  right: -40px;
+  bottom: calc(var(--handle-inset, 18px) - 44px);
+  right: calc(var(--handle-inset, 18px) - 44px);
   cursor: nwse-resize;
 }
 

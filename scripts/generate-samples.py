@@ -234,6 +234,166 @@ def main() -> None:
 
     s5.save(OUT_DIR / "s5_scene_palette.jpg", "JPEG", quality=94)
 
+    # ==================== PM-006 Edge Alpha PNGs ====================
+    alpha_252 = Image.new("RGBA", (800, 600), (120, 155, 138, 252))
+    a252_draw = ImageDraw.Draw(alpha_252)
+    a252_draw.rectangle([180, 140, 620, 460], fill=(220, 175, 110, 252))
+    alpha_252.save(OUT_DIR / "s6_alpha_252.png", "PNG")
+
+    alpha_col = Image.new("RGBA", (4000, 3000), (140, 165, 152, 255))
+    acol_draw = ImageDraw.Draw(alpha_col)
+    # Only the leftmost 1px column is transparent (alpha=0)
+    acol_draw.line([(0, 0), (0, 2999)], fill=(0, 0, 0, 0), width=1)
+    acol_draw.rectangle([500, 500, 3500, 2500], fill=(210, 185, 140, 255))
+    alpha_col.save(OUT_DIR / "s6_alpha_edge_col_4k.png", "PNG")
+
+    # ==================== S3: Straighten Reference Pairs (0°, +2° CW, -2° CCW) ====================
+    def crop_center(im: Image.Image, tw: int, th: int) -> Image.Image:
+        cx, cy = im.width // 2, im.height // 2
+        return im.crop((cx - tw // 2, cy - th // 2, cx + tw // 2, cy + th // 2))
+
+    def rotate_cw_crop(im: Image.Image, cw_deg: float, tw: int, th: int) -> Image.Image:
+        # PIL rotate() uses CCW positive -> pass -cw_deg for CW rotation
+        rot = im.rotate(-cw_deg, resample=Image.Resampling.BICUBIC, expand=False)
+        return crop_center(rot, tw, th)
+
+    # S3a: Sea horizon scene (oversized 1600x1200 canvas -> crop 1200x900)
+    sea_big = Image.new("RGB", (1600, 1200), (135, 182, 224))
+    sea_d = ImageDraw.Draw(sea_big)
+    for y in range(0, 620):
+        t = y / 620.0
+        sea_d.line([(0, y), (1600, y)], fill=(int(95 + 75 * t), int(152 + 65 * t), int(218 + 26 * t)))
+    # Crisp ocean horizon at y=620
+    for y in range(620, 1200):
+        t = (y - 620) / 580.0
+        sea_d.line([(0, y), (1600, y)], fill=(int(38 + 22 * t), int(86 + 34 * t), int(134 + 28 * t)))
+    # Distant faint horizontal cloud band & gentle wave highlights
+    sea_d.rectangle([220, 420, 620, 465], fill=(224, 234, 244))
+    sea_d.rectangle([920, 370, 1340, 420], fill=(230, 238, 246))
+    for wy in range(680, 1140, 52):
+        sea_d.line([(120, wy), (1480, wy)], fill=(72, 124, 166), width=3)
+
+    crop_center(sea_big, 1200, 900).save(OUT_DIR / "s3_sea_0.jpg", "JPEG", quality=93)
+    rotate_cw_crop(sea_big, 2.0, 1200, 900).save(OUT_DIR / "s3_sea_cw2.jpg", "JPEG", quality=93)
+    rotate_cw_crop(sea_big, -2.0, 1200, 900).save(OUT_DIR / "s3_sea_ccw2.jpg", "JPEG", quality=93)
+
+    # S3b: Front-facing building facade with crisp horizontal floors & parallel vertical windows
+    bld_big = Image.new("RGB", (1600, 1200), (145, 186, 224))
+    bld_d = ImageDraw.Draw(bld_big)
+    bld_d.rectangle([280, 220, 1320, 1120], fill=(208, 202, 194))
+    bld_d.rectangle([260, 205, 1340, 240], fill=(122, 118, 112))
+    bld_d.rectangle([0, 1020, 1600, 1200], fill=(96, 98, 102))
+    for row in range(4):
+        wy0 = 290 + row * 175
+        bld_d.line([(280, wy0 - 28), (1320, wy0 - 28)], fill=(142, 138, 132), width=6)
+        for col in range(5):
+            wx0 = 345 + col * 195
+            bld_d.rectangle([wx0, wy0, wx0 + 115, wy0 + 120], fill=(58, 72, 88), outline=(92, 90, 86), width=5)
+            bld_d.line([(wx0 + 57, wy0), (wx0 + 57, wy0 + 120)], fill=(180, 178, 174), width=3)
+
+    crop_center(bld_big, 1200, 900).save(OUT_DIR / "s3_building_0.jpg", "JPEG", quality=93)
+    rotate_cw_crop(bld_big, 2.0, 1200, 900).save(OUT_DIR / "s3_building_cw2.jpg", "JPEG", quality=93)
+    rotate_cw_crop(bld_big, -2.0, 1200, 900).save(OUT_DIR / "s3_building_ccw2.jpg", "JPEG", quality=93)
+
+    # ==================== S4: Conservative Skip Traps (T15) ====================
+    # S4a: Sloped hillside (~12 deg slope -> must skip)
+    hill = Image.new("RGB", (1200, 900), (132, 180, 224))
+    hill_d = ImageDraw.Draw(hill)
+    hill_d.polygon([(0, 620), (1200, 360), (1200, 900), (0, 900)], fill=(86, 128, 74))
+    hill_d.polygon([(0, 740), (1200, 480), (1200, 900), (0, 900)], fill=(68, 108, 60))
+    hill.save(OUT_DIR / "s4_hillside.jpg", "JPEG", quality=93)
+
+    # S4b: Stairs with strong diagonal stringer/handrail (~32 deg) -> must skip
+    stairs = Image.new("RGB", (1200, 900), (195, 192, 186))
+    st_d = ImageDraw.Draw(stairs)
+    for step in range(9):
+        sx = 120 + step * 105
+        sy = 780 - step * 68
+        st_d.rectangle([sx, sy, 1200, sy + 68], fill=(145 - step * 4, 142 - step * 4, 138 - step * 4))
+        st_d.line([(sx, sy), (1200, sy)], fill=(88, 86, 84), width=5)
+    st_d.line([(80, 720), (1100, 60)], fill=(52, 54, 58), width=18)
+    st_d.line([(110, 820), (1140, 160)], fill=(66, 68, 72), width=14)
+    stairs.save(OUT_DIR / "s4_stairs.jpg", "JPEG", quality=93)
+
+    # S4c: Upward-looking skyscrapers with converging perspective walls -> must skip
+    up_bld = Image.new("RGB", (1200, 900), (108, 162, 218))
+    up_d = ImageDraw.Draw(up_bld)
+    # Left wall leans inward (+10°), right wall leans inward (-10°)
+    up_d.polygon([(140, 900), (310, 110), (890, 110), (1060, 900)], fill=(176, 178, 182))
+    for i in range(1, 5):
+        t = i / 5.0
+        bx = int(140 + (1060 - 140) * t)
+        tx = int(310 + (890 - 310) * t)
+        up_d.line([(bx, 900), (tx, 110)], fill=(72, 78, 86), width=8)
+    up_d.line([(140, 900), (310, 110)], fill=(52, 56, 62), width=10)
+    up_d.line([(1060, 900), (890, 110)], fill=(52, 56, 62), width=10)
+    up_bld.save(OUT_DIR / "s4_upward_building.jpg", "JPEG", quality=93)
+
+    # S4d: Intentional 8° tilt -> exceeds 3° conservative auto range -> must skip
+    rotate_cw_crop(bld_big, 8.0, 1200, 900).save(OUT_DIR / "s4_intentional_tilt.jpg", "JPEG", quality=93)
+
+    # S4e: Close-up pet with ears near top edge & organic fur strokes -> must skip
+    pet = Image.new("RGB", (1200, 900), (176, 166, 152))
+    pet_d = ImageDraw.Draw(pet)
+    # Soft background diagonal sofa edge
+    pet_d.line([(0, 320), (1200, 230)], fill=(154, 144, 132), width=12)
+    # Ears close to top edge
+    pet_d.polygon([(260, 330), (350, 26), (510, 250)], fill=(198, 142, 92))
+    pet_d.polygon([(940, 330), (850, 26), (690, 250)], fill=(198, 142, 92))
+    pet_d.polygon([(315, 295), (360, 88), (470, 255)], fill=(228, 178, 156))
+    pet_d.polygon([(885, 295), (840, 88), (730, 255)], fill=(228, 178, 156))
+    # Head & face
+    pet_d.ellipse([240, 190, 960, 860], fill=(208, 152, 98))
+    pet_d.ellipse([400, 420, 500, 505], fill=(92, 136, 78), outline=(42, 46, 38), width=6)
+    pet_d.ellipse([700, 420, 800, 505], fill=(92, 136, 78), outline=(42, 46, 38), width=6)
+    pet_d.ellipse([438, 434, 462, 492], fill=(24, 24, 26))
+    pet_d.ellipse([738, 434, 762, 492], fill=(24, 24, 26))
+    pet_d.polygon([(565, 560), (635, 560), (600, 608)], fill=(185, 96, 86))
+    # Whiskers
+    for dy in (-25, 0, 25):
+        pet_d.line([(470, 610 + dy), (190, 580 + dy * 2)], fill=(242, 238, 232), width=4)
+        pet_d.line([(730, 610 + dy), (1010, 580 + dy * 2)], fill=(242, 238, 232), width=4)
+    pet.save(OUT_DIR / "s4_pet_closeup.jpg", "JPEG", quality=93)
+
+    # ==================== S5: Exposure Control Pairs (T15) ====================
+    # S5a: Balanced daylight landscape vs mildly underexposed version of exact same scene
+    day_norm = Image.new("RGB", (1200, 900), (142, 182, 218))
+    dn_d = ImageDraw.Draw(day_norm)
+    for y in range(0, 480):
+        t = y / 480.0
+        dn_d.line([(0, y), (1200, y)], fill=(int(110 + 70 * t), int(162 + 52 * t), int(218 + 24 * t)))
+    dn_d.ellipse([180, 120, 520, 245], fill=(238, 240, 242))
+    dn_d.ellipse([660, 150, 980, 265], fill=(234, 237, 240))
+    dn_d.rectangle([0, 480, 1200, 900], fill=(96, 134, 82))
+    dn_d.ellipse([80, 520, 480, 860], fill=(116, 152, 92))
+    dn_d.ellipse([440, 550, 840, 880], fill=(82, 118, 72))
+    dn_d.ellipse([780, 510, 1150, 860], fill=(128, 158, 102))
+    day_norm.save(OUT_DIR / "s5_daylight_normal.jpg", "JPEG", quality=93)
+
+    # Underexposed copy (~0.56x linear brightness -> p50 ~74, p95 ~136 -> safe lift +0.3..+0.4 EV)
+    day_under = day_norm.point(lambda p: int(p * 0.56))
+    day_under.save(OUT_DIR / "s5_daylight_underexposed.jpg", "JPEG", quality=93)
+
+    # S5b: Night city scene (dark sky & buildings + bright neon windows -> must skip)
+    night = Image.new("RGB", (1200, 900), (14, 18, 30))
+    ng_d = ImageDraw.Draw(night)
+    for bx, bw, bh in [(60, 190, 520), (280, 210, 640), (520, 180, 480), (740, 220, 610), (990, 160, 460)]:
+        ng_d.rectangle([bx, 900 - bh, bx + bw, 900], fill=(22, 26, 38))
+        for wy in range(900 - bh + 40, 850, 58):
+            for wx in range(bx + 24, bx + bw - 34, 48):
+                if (wx + wy) % 3 == 0:
+                    ng_d.rectangle([wx, wy, wx + 22, wy + 28], fill=(246, 212, 122))
+    night.save(OUT_DIR / "s5_night_city.jpg", "JPEG", quality=93)
+
+    # S5c: Strong backlight / silhouette (very bright sky + dark silhouette -> must skip)
+    back = Image.new("RGB", (1200, 900), (246, 242, 232))
+    bk_d = ImageDraw.Draw(back)
+    bk_d.ellipse([480, 110, 720, 350], fill=(255, 252, 240))
+    bk_d.rectangle([0, 540, 1200, 900], fill=(16, 18, 22))
+    bk_d.polygon([(180, 540), (340, 260), (500, 540)], fill=(18, 20, 24))
+    bk_d.polygon([(760, 540), (920, 290), (1080, 540)], fill=(18, 20, 24))
+    back.save(OUT_DIR / "s5_backlight_silhouette.jpg", "JPEG", quality=93)
+
     print(f"Generated samples in {OUT_DIR}:")
     for p in sorted(OUT_DIR.iterdir()):
         print(f"  {p.name:34s} {p.stat().st_size:>10d} bytes")

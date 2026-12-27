@@ -53,6 +53,7 @@ export function isColorStageIdentity(recipe: EditRecipe): boolean {
   const hasFilter =
     recipe.filterId !== 'original' && recipe.filterIntensity > 0;
   return (
+    Math.abs(recipe.autoExposureEv) < 1e-4 &&
     brightness === 0 &&
     temperature === 0 &&
     vibrance === 0 &&
@@ -60,36 +61,60 @@ export function isColorStageIdentity(recipe: EditRecipe): boolean {
   );
 }
 
-// Cache brightness LUTs by integer brightness (-50..+50)
-const brightnessLutCache = new Map<number, Float32Array>();
+// Cache combined Stage ④ (autoExposureEv -> manual brightness) LUTs
+const toneLutCache = new Map<string, Float32Array>();
 
-function getBrightnessLut(brightness: number): Float32Array {
-  const key = Math.round(clamp(brightness, -50, 50));
-  const cached = brightnessLutCache.get(key);
+function getToneLut(autoExposureEv: number, brightness: number): Float32Array {
+  const evKey = Math.round(clamp(autoExposureEv, -0.5, 0.5) * 100);
+  const brightKey = Math.round(clamp(brightness, -50, 50));
+  const cacheKey = `${evKey}:${brightKey}`;
+  const cached = toneLutCache.get(cacheKey);
   if (cached) return cached;
 
   const lut = new Float32Array(256);
-  const b = key / 50;
-  if (b === 0) {
+  const ev = evKey / 100;
+  const b = brightKey / 50;
+
+  if (ev === 0 && b === 0) {
     for (let i = 0; i < 256; i++) lut[i] = i / 255;
   } else {
-    const gamma = Math.pow(2, -b * 0.72);
+    // Stage ④a: Conservative Auto Exposure EV (applied first, highlight-protected smooth curve)
+    const evGamma = ev !== 0 ? Math.pow(2, -ev * 0.78) : 1;
+    // Stage ④b: Manual Brightness
+    const bGamma = b !== 0 ? Math.pow(2, -b * 0.72) : 1;
+
     for (let i = 0; i < 256; i++) {
-      const x = i / 255;
-      let v = Math.pow(x, gamma);
-      if (b > 0) {
-        v = v + b * 0.03 * (1 - v) * (1 - v);
-      } else {
-        v = v * (1 + b * 0.06 * (1 - x * 0.5));
+      let v = i / 255;
+      if (ev !== 0) {
+        v = Math.pow(v, evGamma);
+        if (ev > 0) {
+          // Highlight roll-off protection so bright skies/clouds never clip
+          v = v + ev * 0.04 * (1 - v) * (1 - v);
+        }
+        v = v < 0 ? 0 : v > 1 ? 1 : v;
       }
-      lut[i] = v < 0 ? 0 : v > 1 ? 1 : v;
+      if (b !== 0) {
+        const x = v;
+        v = Math.pow(v, bGamma);
+        if (b > 0) {
+          v = v + b * 0.03 * (1 - v) * (1 - v);
+        } else {
+          v = v * (1 + b * 0.06 * (1 - x * 0.5));
+        }
+        v = v < 0 ? 0 : v > 1 ? 1 : v;
+      }
+      lut[i] = v;
     }
   }
-  brightnessLutCache.set(key, lut);
+
+  if (toneLutCache.size > 128) {
+    toneLutCache.clear();
+  }
+  toneLutCache.set(cacheKey, lut);
   return lut;
 }
 
-const IDENTITY_NORM_LUT = getBrightnessLut(0);
+const IDENTITY_NORM_LUT = getToneLut(0, 0);
 
 function buildClearCurveLut(): Float32Array {
   const lut = new Float32Array(256);
@@ -146,8 +171,11 @@ export function applyColorGradingToBuffer(
   if (isColorStageIdentity(recipe)) return;
 
   const { brightness, temperature, vibrance } = recipe.adjustments;
+  const autoEv = recipe.autoExposureEv;
   const brightLut =
-    brightness !== 0 ? getBrightnessLut(brightness) : IDENTITY_NORM_LUT;
+    brightness !== 0 || Math.abs(autoEv) >= 1e-4
+      ? getToneLut(autoEv, brightness)
+      : IDENTITY_NORM_LUT;
 
   const tempNorm = clamp(temperature, -50, 50) / 50;
   const hasTemp = tempNorm !== 0;
