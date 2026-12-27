@@ -1,0 +1,192 @@
+{
+  "cat": {
+    "zeroEqual": 12,
+    "monoMax": 0,
+    "previewBlockMAEmax": 1.218,
+    "closest3": [
+      [
+        "original/pine",
+        1.977
+      ],
+      [
+        "pine/night",
+        2.777
+      ],
+      [
+        "original/field",
+        2.961
+      ]
+    ]
+  },
+  "city": {
+    "zeroEqual": 12,
+    "monoMax": 0,
+    "previewBlockMAEmax": 0.979,
+    "closest3": [
+      [
+        "original/clear",
+        1.105
+      ],
+      [
+        "original/coast",
+        1.418
+      ],
+      [
+        "clear/coast",
+        1.653
+      ]
+    ]
+  },
+  "flower": {
+    "zeroEqual": 12,
+    "monoMax": 0,
+    "previewBlockMAEmax": 0.315,
+    "closest3": [
+      [
+        "original/coast",
+        1.831
+      ],
+      [
+        "original/clear",
+        2.051
+      ],
+      [
+        "clear/coast",
+        2.518
+      ]
+    ]
+  },
+  "green": {
+    "zeroEqual": 12,
+    "monoMax": 0,
+    "previewBlockMAEmax": 0.321,
+    "closest3": [
+      [
+        "original/pine",
+        1.377
+      ],
+      [
+        "clear/night",
+        2.295
+      ],
+      [
+        "clear/coast",
+        2.668
+      ]
+    ]
+  },
+  "lake": {
+    "zeroEqual": 12,
+    "monoMax": 0,
+    "previewBlockMAEmax": 0.618,
+    "closest3": [
+      [
+        "clear/coast",
+        2.313
+      ],
+      [
+        "original/pine",
+        2.892
+      ],
+      [
+        "original/field",
+        2.922
+      ]
+    ]
+  },
+  "palette": {
+    "zeroEqual": 12,
+    "monoMax": 0,
+    "previewBlockMAEmax": 0.567,
+    "closest3": [
+      [
+        "original/pine",
+        2.11
+      ],
+      [
+        "clear/coast",
+        2.319
+      ],
+      [
+        "original/field",
+        2.82
+      ]
+    ]
+  },
+  "pier": {
+    "zeroEqual": 12,
+    "monoMax": 0,
+    "previewBlockMAEmax": 1.641,
+    "closest3": [
+      [
+        "clear/coast",
+        1.739
+      ],
+      [
+        "original/field",
+        2.163
+      ],
+      [
+        "original/pine",
+        2.633
+      ]
+    ]
+  },
+  "shore": {
+    "zeroEqual": 12,
+    "monoMax": 0,
+    "previewBlockMAEmax": 0.349,
+    "closest3": [
+      [
+        "original/pine",
+        1.514
+      ],
+      [
+        "clear/coast",
+        2.085
+      ],
+      [
+        "original/field",
+        2.257
+      ]
+    ]
+  },
+  "stars": {
+    "zeroEqual": 12,
+    "monoMax": 0,
+    "previewBlockMAEmax": 0.464,
+    "closest3": [
+      [
+        "original/clear",
+        1.016
+      ],
+      [
+        "original/coast",
+        1.057
+      ],
+      [
+        "clear/coast",
+        1.477
+      ]
+    ]
+  },
+  "wall": {
+    "zeroEqual": 12,
+    "monoMax": 0,
+    "previewBlockMAEmax": 0.817,
+    "closest3": [
+      [
+        "original/pine",
+        1.549
+      ],
+      [
+        "clear/coast",
+        1.762
+      ],
+      [
+        "original/field",
+        2.043
+      ]
+    ]
+  }
+}

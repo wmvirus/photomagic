@@ -1,0 +1,132 @@
+{
+  "browserVersion": "160.0.8195.45",
+  "networkAudit": {
+    "totalRequests": 3,
+    "externalRequests": [],
+    "uploadRequests": []
+  },
+  "results": {
+    "T14": {
+      "status": "passed",
+      "cases": [
+        {
+          "file": "s3_sea_0.jpg",
+          "pillText": "基础修正：保留原图▾",
+          "skippedAsExpected": true
+        },
+        {
+          "file": "s3_sea_cw2.jpg",
+          "pillText": "摆正 -2.0°▾",
+          "suggestedDeg": -2,
+          "dimsAuto": "1147 × 860",
+          "restoredFullOff": true
+        },
+        {
+          "file": "s3_sea_ccw2.jpg",
+          "pillText": "摆正 +2.0°▾",
+          "suggestedDeg": 2,
+          "dimsAuto": "1147 × 860",
+          "restoredFullOff": true
+        },
+        {
+          "file": "s3_building_0.jpg",
+          "pillText": "基础修正：保留原图▾",
+          "skippedAsExpected": true
+        },
+        {
+          "file": "s3_building_cw2.jpg",
+          "pillText": "摆正 -2.0°▾",
+          "suggestedDeg": -2,
+          "dimsAuto": "1147 × 860",
+          "restoredFullOff": true
+        },
+        {
+          "file": "s3_building_ccw2.jpg",
+          "pillText": "摆正 +2.0°▾",
+          "suggestedDeg": 2,
+          "dimsAuto": "1147 × 860",
+          "restoredFullOff": true
+        }
+      ]
+    },
+    "T15": {
+      "status": "passed",
+      "s4TrapsSkipped": 5,
+      "underexposedLift": {
+        "val": "+0.3 EV",
+        "meanOn": 104.95,
+        "meanOff": 89.26
+      },
+      "normalNightBacklightSkipped": true
+    },
+    "T16": {
+      "status": "passed",
+      "manualTakeoverProtected": true,
+      "stalePhotoAnalysisDiscarded": true,
+      "lateAnalysisDidNotMutatePreviewOrExport": true,
+      "pendingSuggestionShownOnReturn": true,
+      "manualEditAndExportAfterFailurePassed": true
+    },
+    "PM011": {
+      "status": "passed",
+      "lateAnalysisBlockedAfterExportReturn": true,
+      "midAnalysisExposureDisableRespected": true
+    },
+    "PM012": {
+      "status": "passed",
+      "undoRestoredAutoSummaryAndSwitch": true,
+      "singleClickOffRestoredFullFrame": true
+    },
+    "PM013_PM014": {
+      "status": "passed",
+      "browserSpotChecks": [
+        {
+          "sample": "qa_road.jpg",
+          "pill": "基础修正：保留原图▾",
+          "sOn": "false",
+          "eOn": "false"
+        },
+        {
+          "sample": "qa_ridge.jpg",
+          "pill": "基础修正：保留原图▾",
+          "sOn": "false",
+          "eOn": "false"
+        },
+        {
+          "sample": "qa_night.jpg",
+          "pill": "基础修正：保留原图▾",
+          "sOn": "false",
+          "eOn": "false"
+        },
+        {
+          "sample": "qa_flat.jpg",
+          "pill": "基础修正：保留原图▾",
+          "sOn": "false",
+          "eOn": "false"
+        },
+        {
+          "sample": "qa_dusk.jpg",
+          "pill": "基础修正：保留原图▾",
+          "sOn": "false",
+          "eOn": "false"
+        }
+      ]
+    },
+    "PM015": {
+      "status": "passed",
+      "viewerDims": "860 × 860",
+      "exportedDims": "860x860",
+      "exactSquare": true
+    },
+    "PM016": {
+      "status": "passed",
+      "visualBeforeAfterPreviewRendered": true,
+      "narrow320DrawerBox": {
+        "x": 10,
+        "y": 178.09375,
+        "width": 300,
+        "height": 121.8125
+      }
+    }
+  }
+}

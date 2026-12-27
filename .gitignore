@@ -1,6 +1,7 @@
 # Dependencies & build outputs
 node_modules/
 dist/
+.venv/
 
 # Generated test outputs & reproducible test fixtures
 test-artifacts/

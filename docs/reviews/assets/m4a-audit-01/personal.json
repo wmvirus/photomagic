@@ -1,0 +1,712 @@
+{
+  "browser": "160.0.8195.45",
+  "two-tabs": {
+    "first": [
+      "猫咪暖光"
+    ],
+    "second": [
+      "建筑黑白"
+    ],
+    "afterReload": "应用将替换当前滤镜、强度与三项微调，保留构图、自动修正与边框。\n保存当前\n建筑黑白\n银盐 100%"
+  },
+  "unknown-version": {
+    "card": "旧配方\n晴窗 68% · 亮度 +11 · 色温 -3 · 鲜艳 +10",
+    "notice": [],
+    "intensity": "68%",
+    "newName": "晴窗微调",
+    "kept": 99
+  },
+  "unknown-id": {
+    "card": "旧配方\n缺失(missing_02) 68% · 亮度 +11 · 色温 -3 · 鲜艳 +10\n基础滤镜已缺失，应用将回退原色并保留三项微调",
+    "notice": [
+      "滤镜存储提示「旧配方」引用的基础滤镜已缺失，已自动回退为原色并保留亮度/色温/鲜艳微调。知道了"
+    ],
+    "intensity": "0%",
+    "newName": "我的调色",
+    "kept": 1
+  },
+  "apply-undo": {
+    "before": {
+      "summary": "摆正 -1.9° · 提亮 +0.5 EV",
+      "dims": "966 × 1060",
+      "undo": true,
+      "canvas": [
+        966,
+        1060,
+        155.43
+      ]
+    },
+    "applied": {
+      "summary": "摆正 -1.9° · 提亮 +0.5 EV",
+      "dims": "966 × 1060",
+      "undo": true,
+      "canvas": [
+        966,
+        1060,
+        167.65
+      ]
+    },
+    "intensity": "46%",
+    "undo": {
+      "summary": "摆正 -1.9° · 提亮 +0.5 EV",
+      "dims": "966 × 1060",
+      "undo": true,
+      "canvas": [
+        966,
+        1060,
+        155.43
+      ]
+    },
+    "redo": {
+      "summary": "摆正 -1.9° · 提亮 +0.5 EV",
+      "dims": "966 × 1060",
+      "undo": true,
+      "canvas": [
+        966,
+        1060,
+        167.65
+      ]
+    },
+    "val": "+13"
+  },
+  "unfavorite-reopen": {
+    "before": 1,
+    "empty": true
+  },
+  "layout-320": {
+    "width": 320,
+    "height": 568,
+    "before": {
+      "photo-canvas": [
+        12,
+        56,
+        296,
+        197,
+        true
+      ],
+      "btn-open-preview": [
+        240,
+        7,
+        70,
+        38,
+        true
+      ],
+      "filter-tab-my-filters": [
+        446,
+        367,
+        70,
+        30,
+        false
+      ],
+      "filter-tab-favorites": [
+        394,
+        367,
+        46,
+        30,
+        false
+      ],
+      "library-filter-ink": [
+        239,
+        566,
+        69,
+        72,
+        false
+      ],
+      "slider-filter-intensity": [
+        58,
+        611,
+        194,
+        34,
+        false
+      ],
+      "tool-frame": [
+        236,
+        658,
+        70,
+        47,
+        false
+      ]
+    },
+    "after": {
+      "photo-canvas": [
+        12,
+        21,
+        296,
+        197,
+        true
+      ],
+      "btn-open-preview": [
+        240,
+        -28,
+        70,
+        38,
+        false
+      ],
+      "filter-tab-my-filters": [
+        446,
+        332,
+        70,
+        30,
+        false
+      ],
+      "filter-tab-favorites": [
+        394,
+        332,
+        46,
+        30,
+        false
+      ],
+      "library-filter-ink": [
+        239,
+        496,
+        69,
+        72,
+        true
+      ],
+      "slider-filter-intensity": [
+        58,
+        576,
+        194,
+        34,
+        false
+      ],
+      "tool-frame": [
+        236,
+        623,
+        70,
+        47,
+        false
+      ]
+    }
+  },
+  "layout-375": {
+    "width": 375,
+    "height": 667,
+    "before": {
+      "photo-canvas": [
+        18,
+        60,
+        339,
+        225,
+        true
+      ],
+      "btn-open-preview": [
+        289,
+        9,
+        70,
+        38,
+        true
+      ],
+      "filter-tab-my-filters": [
+        452,
+        405,
+        70,
+        30,
+        false
+      ],
+      "filter-tab-favorites": [
+        400,
+        405,
+        46,
+        30,
+        false
+      ],
+      "library-filter-ink": [
+        278,
+        622,
+        79,
+        79,
+        true
+      ],
+      "slider-filter-intensity": [
+        64,
+        711,
+        237,
+        34,
+        false
+      ],
+      "tool-frame": [
+        273,
+        761,
+        80,
+        51,
+        false
+      ]
+    },
+    "after": {
+      "photo-canvas": [
+        18,
+        26,
+        339,
+        225,
+        true
+      ],
+      "btn-open-preview": [
+        289,
+        -25,
+        70,
+        38,
+        false
+      ],
+      "filter-tab-my-filters": [
+        452,
+        371,
+        70,
+        30,
+        false
+      ],
+      "filter-tab-favorites": [
+        400,
+        371,
+        46,
+        30,
+        false
+      ],
+      "library-filter-ink": [
+        278,
+        588,
+        79,
+        79,
+        true
+      ],
+      "slider-filter-intensity": [
+        64,
+        677,
+        237,
+        34,
+        false
+      ],
+      "tool-frame": [
+        273,
+        727,
+        80,
+        51,
+        false
+      ]
+    }
+  },
+  "layout-390": {
+    "width": 390,
+    "height": 844,
+    "before": {
+      "photo-canvas": [
+        18,
+        60,
+        354,
+        235,
+        true
+      ],
+      "btn-open-preview": [
+        304,
+        9,
+        70,
+        38,
+        true
+      ],
+      "filter-tab-my-filters": [
+        452,
+        415,
+        70,
+        30,
+        false
+      ],
+      "filter-tab-favorites": [
+        400,
+        415,
+        46,
+        30,
+        false
+      ],
+      "library-filter-ink": [
+        290,
+        638,
+        83,
+        82,
+        true
+      ],
+      "slider-filter-intensity": [
+        64,
+        730,
+        252,
+        34,
+        true
+      ],
+      "tool-frame": [
+        285,
+        780,
+        84,
+        51,
+        true
+      ]
+    },
+    "after": {
+      "photo-canvas": [
+        18,
+        60,
+        354,
+        235,
+        true
+      ],
+      "btn-open-preview": [
+        304,
+        9,
+        70,
+        38,
+        true
+      ],
+      "filter-tab-my-filters": [
+        452,
+        415,
+        70,
+        30,
+        false
+      ],
+      "filter-tab-favorites": [
+        400,
+        415,
+        46,
+        30,
+        false
+      ],
+      "library-filter-ink": [
+        290,
+        638,
+        83,
+        82,
+        true
+      ],
+      "slider-filter-intensity": [
+        64,
+        730,
+        252,
+        34,
+        true
+      ],
+      "tool-frame": [
+        285,
+        780,
+        84,
+        51,
+        true
+      ]
+    }
+  },
+  "layout-430": {
+    "width": 430,
+    "height": 932,
+    "before": {
+      "photo-canvas": [
+        18,
+        82,
+        394,
+        262,
+        true
+      ],
+      "btn-open-preview": [
+        344,
+        9,
+        70,
+        38,
+        true
+      ],
+      "filter-tab-my-filters": [
+        452,
+        487,
+        70,
+        30,
+        false
+      ],
+      "filter-tab-favorites": [
+        400,
+        487,
+        46,
+        30,
+        false
+      ],
+      "library-filter-ink": [
+        320,
+        724,
+        93,
+        90,
+        true
+      ],
+      "slider-filter-intensity": [
+        64,
+        815,
+        292,
+        34,
+        true
+      ],
+      "tool-frame": [
+        315,
+        865,
+        94,
+        51,
+        true
+      ]
+    },
+    "after": {
+      "photo-canvas": [
+        18,
+        82,
+        394,
+        262,
+        true
+      ],
+      "btn-open-preview": [
+        344,
+        9,
+        70,
+        38,
+        true
+      ],
+      "filter-tab-my-filters": [
+        452,
+        487,
+        70,
+        30,
+        false
+      ],
+      "filter-tab-favorites": [
+        400,
+        487,
+        46,
+        30,
+        false
+      ],
+      "library-filter-ink": [
+        320,
+        717,
+        93,
+        90,
+        true
+      ],
+      "slider-filter-intensity": [
+        64,
+        815,
+        292,
+        34,
+        true
+      ],
+      "tool-frame": [
+        315,
+        865,
+        94,
+        51,
+        true
+      ]
+    }
+  },
+  "layout-844": {
+    "width": 844,
+    "height": 390,
+    "before": {
+      "photo-canvas": [
+        57,
+        66,
+        346,
+        230,
+        true
+      ],
+      "btn-open-preview": [
+        758,
+        9,
+        70,
+        38,
+        true
+      ],
+      "filter-tab-my-filters": [
+        921,
+        117,
+        70,
+        30,
+        false
+      ],
+      "filter-tab-favorites": [
+        869,
+        117,
+        46,
+        30,
+        false
+      ],
+      "library-filter-ink": [
+        735,
+        195,
+        75,
+        76,
+        false
+      ],
+      "slider-filter-intensity": [
+        533,
+        215,
+        220,
+        34,
+        true
+      ],
+      "tool-frame": [
+        730,
+        298,
+        76,
+        51,
+        true
+      ]
+    },
+    "after": {
+      "photo-canvas": [
+        57,
+        66,
+        346,
+        230,
+        true
+      ],
+      "btn-open-preview": [
+        758,
+        9,
+        70,
+        38,
+        true
+      ],
+      "filter-tab-my-filters": [
+        921,
+        117,
+        70,
+        30,
+        false
+      ],
+      "filter-tab-favorites": [
+        869,
+        117,
+        46,
+        30,
+        false
+      ],
+      "library-filter-ink": [
+        735,
+        162,
+        75,
+        76,
+        true
+      ],
+      "slider-filter-intensity": [
+        533,
+        215,
+        220,
+        34,
+        true
+      ],
+      "tool-frame": [
+        730,
+        298,
+        76,
+        51,
+        true
+      ]
+    }
+  },
+  "layout-1366": {
+    "width": 1366,
+    "height": 850,
+    "before": {
+      "photo-canvas": [
+        176,
+        261,
+        451,
+        300,
+        true
+      ],
+      "btn-open-preview": [
+        1153,
+        9,
+        70,
+        38,
+        true
+      ],
+      "filter-tab-my-filters": [
+        1136,
+        117,
+        70,
+        30,
+        true
+      ],
+      "filter-tab-favorites": [
+        1084,
+        117,
+        46,
+        30,
+        true
+      ],
+      "library-filter-ink": [
+        1085,
+        395,
+        119,
+        110,
+        true
+      ],
+      "slider-filter-intensity": [
+        748,
+        514,
+        400,
+        34,
+        true
+      ],
+      "tool-frame": [
+        1063,
+        758,
+        104,
+        51,
+        true
+      ]
+    },
+    "after": {
+      "photo-canvas": [
+        176,
+        261,
+        451,
+        300,
+        true
+      ],
+      "btn-open-preview": [
+        1153,
+        9,
+        70,
+        38,
+        true
+      ],
+      "filter-tab-my-filters": [
+        1136,
+        117,
+        70,
+        30,
+        true
+      ],
+      "filter-tab-favorites": [
+        1084,
+        117,
+        46,
+        30,
+        true
+      ],
+      "library-filter-ink": [
+        1085,
+        395,
+        119,
+        110,
+        true
+      ],
+      "slider-filter-intensity": [
+        748,
+        514,
+        400,
+        34,
+        true
+      ],
+      "tool-frame": [
+        1063,
+        758,
+        104,
+        51,
+        true
+      ]
+    }
+  }
+}

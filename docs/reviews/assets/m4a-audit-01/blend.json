@@ -1,0 +1,306 @@
+{
+  "cat": {
+    "auto": "基础修正：保留原图",
+    "base": "基础修正：保留原图",
+    "maxBlockBlendMAE": 0.175,
+    "blendMAE": {
+      "clear": 0.065,
+      "coast": 0.067,
+      "field": 0.175,
+      "apricot": 0.052,
+      "amber": 0.058,
+      "afternoon": 0.038,
+      "pine": 0.082,
+      "night": 0.045,
+      "mist": 0.037,
+      "silver": 0.036,
+      "sketch": 0.037,
+      "ink": 0.041
+    },
+    "litLowChromaMeanRGB": {
+      "original-0": [
+        185.6,
+        165.8,
+        165.9
+      ],
+      "apricot-50": [
+        192.3,
+        169.1,
+        158.7
+      ],
+      "apricot-75": [
+        196.3,
+        170.4,
+        155.3
+      ],
+      "afternoon-75": [
+        182.9,
+        165.5,
+        160.0
+      ],
+      "pine-75": [
+        186.6,
+        166.6,
+        166.8
+      ],
+      "coast-75": [
+        192.4,
+        173.8,
+        175.3
+      ],
+      "clear-75": [
+        195.2,
+        174.6,
+        174.4
+      ]
+    },
+    "litPixels": 1660
+  },
+  "city": {
+    "auto": "基础修正：保留原图",
+    "base": "基础修正：保留原图",
+    "maxBlockBlendMAE": 0.422,
+    "blendMAE": {
+      "clear": 0.269,
+      "coast": 0.214,
+      "field": 0.175,
+      "apricot": 0.268,
+      "amber": 0.34,
+      "afternoon": 0.219,
+      "pine": 0.236,
+      "night": 0.317,
+      "mist": 0.312,
+      "silver": 0.422,
+      "sketch": 0.212,
+      "ink": 0.316
+    }
+  },
+  "flower": {
+    "auto": "提亮 +0.5 EV",
+    "base": "基础修正：保留原图",
+    "maxBlockBlendMAE": 0.242,
+    "blendMAE": {
+      "clear": 0.136,
+      "coast": 0.121,
+      "field": 0.242,
+      "apricot": 0.107,
+      "amber": 0.11,
+      "afternoon": 0.05,
+      "pine": 0.07,
+      "night": 0.079,
+      "mist": 0.052,
+      "silver": 0.043,
+      "sketch": 0.061,
+      "ink": 0.04
+    }
+  },
+  "green": {
+    "auto": "基础修正：保留原图",
+    "base": "基础修正：保留原图",
+    "maxBlockBlendMAE": 0.118,
+    "blendMAE": {
+      "clear": 0.08,
+      "coast": 0.1,
+      "field": 0.118,
+      "apricot": 0.07,
+      "amber": 0.115,
+      "afternoon": 0.063,
+      "pine": 0.096,
+      "night": 0.067,
+      "mist": 0.046,
+      "silver": 0.06,
+      "sketch": 0.048,
+      "ink": 0.044
+    }
+  },
+  "lake": {
+    "auto": "提亮 +0.5 EV",
+    "base": "基础修正：保留原图",
+    "maxBlockBlendMAE": 0.127,
+    "blendMAE": {
+      "clear": 0.1,
+      "coast": 0.079,
+      "field": 0.127,
+      "apricot": 0.056,
+      "amber": 0.111,
+      "afternoon": 0.033,
+      "pine": 0.068,
+      "night": 0.046,
+      "mist": 0.041,
+      "silver": 0.031,
+      "sketch": 0.031,
+      "ink": 0.032
+    }
+  },
+  "palette": {
+    "auto": "基础修正：保留原图",
+    "base": "基础修正：保留原图",
+    "maxBlockBlendMAE": 0.206,
+    "blendMAE": {
+      "clear": 0.18,
+      "coast": 0.198,
+      "field": 0.197,
+      "apricot": 0.183,
+      "amber": 0.183,
+      "afternoon": 0.162,
+      "pine": 0.206,
+      "night": 0.169,
+      "mist": 0.15,
+      "silver": 0.17,
+      "sketch": 0.152,
+      "ink": 0.167
+    }
+  },
+  "pier": {
+    "auto": "基础修正：保留原图",
+    "base": "基础修正：保留原图",
+    "maxBlockBlendMAE": 0.127,
+    "blendMAE": {
+      "clear": 0.067,
+      "coast": 0.067,
+      "field": 0.127,
+      "apricot": 0.07,
+      "amber": 0.088,
+      "afternoon": 0.049,
+      "pine": 0.091,
+      "night": 0.06,
+      "mist": 0.042,
+      "silver": 0.049,
+      "sketch": 0.042,
+      "ink": 0.041
+    },
+    "litLowChromaMeanRGB": {
+      "original-0": [
+        199.2,
+        204.6,
+        206.2
+      ],
+      "apricot-50": [
+        203.7,
+        205.5,
+        199.4
+      ],
+      "apricot-75": [
+        206.1,
+        206.0,
+        196.2
+      ],
+      "afternoon-75": [
+        196.0,
+        198.6,
+        195.2
+      ],
+      "pine-75": [
+        199.6,
+        205.2,
+        206.4
+      ],
+      "coast-75": [
+        205.4,
+        211.4,
+        213.5
+      ],
+      "clear-75": [
+        205.9,
+        211.8,
+        213.1
+      ]
+    },
+    "litPixels": 37765
+  },
+  "shore": {
+    "auto": "基础修正：保留原图",
+    "base": "基础修正：保留原图",
+    "maxBlockBlendMAE": 0.136,
+    "blendMAE": {
+      "clear": 0.054,
+      "coast": 0.047,
+      "field": 0.136,
+      "apricot": 0.055,
+      "amber": 0.068,
+      "afternoon": 0.035,
+      "pine": 0.098,
+      "night": 0.053,
+      "mist": 0.035,
+      "silver": 0.031,
+      "sketch": 0.03,
+      "ink": 0.031
+    },
+    "litLowChromaMeanRGB": {
+      "original-0": [
+        181.1,
+        189.2,
+        180.9
+      ],
+      "apricot-50": [
+        187.5,
+        191.1,
+        174.2
+      ],
+      "apricot-75": [
+        190.8,
+        192.1,
+        170.8
+      ],
+      "afternoon-75": [
+        180.5,
+        185.1,
+        173.9
+      ],
+      "pine-75": [
+        181.9,
+        190.0,
+        181.9
+      ],
+      "coast-75": [
+        187.6,
+        196.9,
+        190.5
+      ],
+      "clear-75": [
+        188.6,
+        197.6,
+        189.0
+      ]
+    },
+    "litPixels": 297116
+  },
+  "stars": {
+    "auto": "基础修正：保留原图",
+    "base": "基础修正：保留原图",
+    "maxBlockBlendMAE": 0.239,
+    "blendMAE": {
+      "clear": 0.131,
+      "coast": 0.149,
+      "field": 0.239,
+      "apricot": 0.151,
+      "amber": 0.211,
+      "afternoon": 0.129,
+      "pine": 0.153,
+      "night": 0.1,
+      "mist": 0.141,
+      "silver": 0.111,
+      "sketch": 0.048,
+      "ink": 0.048
+    }
+  },
+  "wall": {
+    "auto": "基础修正：保留原图",
+    "base": "基础修正：保留原图",
+    "maxBlockBlendMAE": 0.276,
+    "blendMAE": {
+      "clear": 0.262,
+      "coast": 0.197,
+      "field": 0.264,
+      "apricot": 0.276,
+      "amber": 0.273,
+      "afternoon": 0.263,
+      "pine": 0.245,
+      "night": 0.253,
+      "mist": 0.14,
+      "silver": 0.149,
+      "sketch": 0.138,
+      "ink": 0.219
+    }
+  }
+}

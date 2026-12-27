@@ -1,0 +1,301 @@
+{
+  "browser": "160.0.8195.45",
+  "stale-favorite": {
+    "orig": "false",
+    "first": [
+      "clear"
+    ],
+    "second": [
+      "night"
+    ],
+    "items": [
+      "夜航"
+    ]
+  },
+  "thumbnails": {
+    "items": [
+      [
+        "晴窗",
+        "75",
+        160,
+        107
+      ],
+      [
+        "海风",
+        "75",
+        160,
+        107
+      ],
+      [
+        "原野",
+        "75",
+        160,
+        107
+      ],
+      [
+        "暖杏",
+        "75",
+        160,
+        107
+      ],
+      [
+        "琥珀",
+        "75",
+        160,
+        107
+      ],
+      [
+        "午后",
+        "75",
+        160,
+        107
+      ],
+      [
+        "松影",
+        "75",
+        160,
+        107
+      ],
+      [
+        "夜航",
+        "75",
+        160,
+        107
+      ],
+      [
+        "薄雾",
+        "75",
+        160,
+        107
+      ],
+      [
+        "银盐",
+        "100",
+        160,
+        107
+      ],
+      [
+        "素描",
+        "100",
+        160,
+        107
+      ],
+      [
+        "深墨",
+        "100",
+        160,
+        107
+      ]
+    ],
+    "expanded": true,
+    "selected": "37",
+    "compact": "37",
+    "strength": "37%",
+    "away": "75",
+    "back": "75"
+  },
+  "portrait-375": {
+    "before": {
+      "photo-canvas": [
+        60,
+        379
+      ],
+      "slider-filter-intensity": [
+        805,
+        839
+      ],
+      "tool-frame": [
+        855,
+        906
+      ],
+      "library-filter-ink": [
+        716,
+        795
+      ],
+      "btn-open-preview": [
+        9,
+        47
+      ]
+    },
+    "after": {
+      "photo-canvas": [
+        -195,
+        124
+      ],
+      "slider-filter-intensity": [
+        550,
+        584
+      ],
+      "tool-frame": [
+        600,
+        651
+      ],
+      "library-filter-ink": [
+        461,
+        540
+      ],
+      "btn-open-preview": [
+        -246,
+        -208
+      ]
+    },
+    "afterScroll": {
+      "photo-canvas": [
+        -195,
+        124
+      ],
+      "slider-filter-intensity": [
+        550,
+        584
+      ],
+      "tool-frame": [
+        600,
+        651
+      ],
+      "library-filter-ink": [
+        461,
+        540
+      ],
+      "btn-open-preview": [
+        -246,
+        -208
+      ]
+    }
+  },
+  "portrait-390": {
+    "before": {
+      "photo-canvas": [
+        60,
+        532
+      ],
+      "slider-filter-intensity": [
+        966,
+        1000
+      ],
+      "tool-frame": [
+        1016,
+        1067
+      ],
+      "library-filter-ink": [
+        874,
+        956
+      ],
+      "btn-open-preview": [
+        9,
+        47
+      ]
+    },
+    "after": {
+      "photo-canvas": [
+        -179,
+        293
+      ],
+      "slider-filter-intensity": [
+        727,
+        761
+      ],
+      "tool-frame": [
+        777,
+        828
+      ],
+      "library-filter-ink": [
+        635,
+        717
+      ],
+      "btn-open-preview": [
+        -230,
+        -192
+      ]
+    },
+    "afterScroll": {
+      "photo-canvas": [
+        -179,
+        293
+      ],
+      "slider-filter-intensity": [
+        727,
+        761
+      ],
+      "tool-frame": [
+        777,
+        828
+      ],
+      "library-filter-ink": [
+        635,
+        717
+      ],
+      "btn-open-preview": [
+        -230,
+        -192
+      ]
+    }
+  },
+  "portrait-430": {
+    "before": {
+      "photo-canvas": [
+        60,
+        585
+      ],
+      "slider-filter-intensity": [
+        1033,
+        1067
+      ],
+      "tool-frame": [
+        1083,
+        1134
+      ],
+      "library-filter-ink": [
+        943,
+        1032
+      ],
+      "btn-open-preview": [
+        9,
+        47
+      ]
+    },
+    "after": {
+      "photo-canvas": [
+        -158,
+        367
+      ],
+      "slider-filter-intensity": [
+        815,
+        849
+      ],
+      "tool-frame": [
+        865,
+        916
+      ],
+      "library-filter-ink": [
+        718,
+        807
+      ],
+      "btn-open-preview": [
+        -209,
+        -171
+      ]
+    },
+    "afterScroll": {
+      "photo-canvas": [
+        -158,
+        367
+      ],
+      "slider-filter-intensity": [
+        815,
+        849
+      ],
+      "tool-frame": [
+        865,
+        916
+      ],
+      "library-filter-ink": [
+        718,
+        807
+      ],
+      "btn-open-preview": [
+        -209,
+        -171
+      ]
+    }
+  }
+}

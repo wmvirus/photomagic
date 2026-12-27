@@ -1,0 +1,582 @@
+{
+  "browserExecutable": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+  "browserVersion": "160.0.8195.45",
+  "viewportMobile": "390x844",
+  "networkAudit": {
+    "totalRequests": 4,
+    "externalRequests": [],
+    "uploadRequests": []
+  },
+  "results": {
+    "T01": {
+      "status": "passed",
+      "landscapeDims": "1600 × 1200",
+      "portraitDims": "1200 × 1600",
+      "cancelPreservedPhoto": true,
+      "portraitBox": {
+        "x": 18,
+        "y": 67.625,
+        "width": 354,
+        "height": 472
+      },
+      "decodeMs": 267
+    },
+    "T02_desktop_s6_png": {
+      "status": "passed",
+      "badFiles": [
+        {
+          "file": "s6_corrupt.jpg",
+          "errorSnippet": "照片文件已损坏或无法解析「s6_corrupt.jpg」声明为 JPEG，但无法完成像素解码。请确认原文件完整，或换一张照片重试。换一张照片",
+          "currentPhotoPreserved": true
+        },
+        {
+          "file": "s6_empty.jpg",
+          "errorSnippet": "文件为空「s6_empty.jpg」大小为 0 字节，没有图像数据。请换一张有效照片，或重新从相册选取。换一张照片返回当前照片",
+          "currentPhotoPreserved": true
+        },
+        {
+          "file": "s6_unsupported.txt",
+          "errorSnippet": "暂不支持此文件格式「s6_unsupported.txt」检测为 未识别的文件格式，当前版本支持 JPEG、HEIC 与 PNG 照片。请换",
+          "currentPhotoPreserved": true
+        },
+        {
+          "file": "s6_unsupported.gif",
+          "errorSnippet": "暂不支持此文件格式「s6_unsupported.gif」检测为 GIF 格式，当前版本支持 JPEG、HEIC 与 PNG 照片。请换一张",
+          "currentPhotoPreserved": true
+        }
+      ],
+      "transparentJpegExport": {
+        "file": "t02_alpha_jpeg__s6_transparent_PhotoMagic_001.jpg",
+        "bytes": 16221,
+        "format": "JPEG",
+        "mode": "RGB",
+        "width": 800,
+        "height": 600,
+        "orientation": null,
+        "hasGps": false,
+        "exifKeyCount": 0,
+        "hasExifAscii": false,
+        "corners": {
+          "tl": [
+            255,
+            255,
+            255,
+            255
+          ],
+          "tr": [
+            255,
+            255,
+            255,
+            255
+          ],
+          "bl": [
+            255,
+            255,
+            255,
+            255
+          ],
+          "br": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "edges": {
+          "top": [
+            255,
+            255,
+            255,
+            255
+          ],
+          "bottom": [
+            255,
+            255,
+            255,
+            255
+          ],
+          "left": [
+            255,
+            255,
+            255,
+            255
+          ],
+          "right": [
+            255,
+            255,
+            255,
+            255
+          ],
+          "center": [
+            242,
+            216,
+            105,
+            255
+          ]
+        },
+        "meanRgb": [
+          203.95,
+          212.42,
+          196.2
+        ],
+        "maxChromaDiff": 143
+      },
+      "transparentPngExport": {
+        "file": "t02_alpha_png__s6_transparent_PhotoMagic_001.png",
+        "bytes": 14041,
+        "format": "PNG",
+        "mode": "RGBA",
+        "width": 800,
+        "height": 600,
+        "orientation": null,
+        "hasGps": false,
+        "exifKeyCount": 0,
+        "hasExifAscii": false,
+        "corners": {
+          "tl": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "tr": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "bl": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "br": [
+            0,
+            0,
+            0,
+            0
+          ]
+        },
+        "edges": {
+          "top": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "bottom": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "left": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "right": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "center": [
+            240,
+            210,
+            80,
+            220
+          ]
+        },
+        "meanRgb": [
+          54.36,
+          62.6,
+          44.64
+        ],
+        "maxChromaDiff": 160
+      }
+    },
+    "T03": {
+      "status": "passed",
+      "orientations": [
+        {
+          "orientation": 1,
+          "exportedDims": "1200x800",
+          "reopenOk": true
+        },
+        {
+          "orientation": 2,
+          "exportedDims": "1200x800",
+          "reopenOk": true
+        },
+        {
+          "orientation": 3,
+          "exportedDims": "1200x800",
+          "reopenOk": true
+        },
+        {
+          "orientation": 4,
+          "exportedDims": "1200x800",
+          "reopenOk": true
+        },
+        {
+          "orientation": 5,
+          "exportedDims": "1200x800",
+          "reopenOk": true
+        },
+        {
+          "orientation": 6,
+          "exportedDims": "1200x800",
+          "reopenOk": true
+        },
+        {
+          "orientation": 7,
+          "exportedDims": "1200x800",
+          "reopenOk": true
+        },
+        {
+          "orientation": 8,
+          "exportedDims": "1200x800",
+          "reopenOk": true
+        }
+      ]
+    },
+    "T04": {
+      "status": "passed",
+      "originalSha256Unchanged": true,
+      "copy1Name": "s1_4000x3000_grid_PhotoMagic_001.jpg",
+      "copy2Name": "s1_4000x3000_grid_PhotoMagic_002.jpg",
+      "copy1Info": {
+        "file": "t04_copy1__s1_4000x3000_grid_PhotoMagic_001.jpg",
+        "bytes": 306933,
+        "format": "JPEG",
+        "mode": "RGB",
+        "width": 4000,
+        "height": 3000,
+        "orientation": null,
+        "hasGps": false,
+        "exifKeyCount": 0,
+        "hasExifAscii": false,
+        "corners": {
+          "tl": [
+            225,
+            45,
+            46,
+            255
+          ],
+          "tr": [
+            40,
+            194,
+            70,
+            255
+          ],
+          "bl": [
+            46,
+            90,
+            225,
+            255
+          ],
+          "br": [
+            240,
+            205,
+            41,
+            255
+          ]
+        },
+        "edges": {
+          "top": [
+            42,
+            43,
+            47,
+            255
+          ],
+          "bottom": [
+            40,
+            41,
+            45,
+            255
+          ],
+          "left": [
+            41,
+            42,
+            46,
+            255
+          ],
+          "right": [
+            41,
+            42,
+            46,
+            255
+          ],
+          "center": [
+            47,
+            67,
+            58,
+            255
+          ]
+        },
+        "meanRgb": [
+          219.17,
+          220.28,
+          218.01
+        ],
+        "maxChromaDiff": 199
+      },
+      "copy2Info": {
+        "file": "t04_copy2__s1_4000x3000_grid_PhotoMagic_002.jpg",
+        "bytes": 306933,
+        "format": "JPEG",
+        "mode": "RGB",
+        "width": 4000,
+        "height": 3000,
+        "orientation": null,
+        "hasGps": false,
+        "exifKeyCount": 0,
+        "hasExifAscii": false,
+        "corners": {
+          "tl": [
+            225,
+            45,
+            46,
+            255
+          ],
+          "tr": [
+            40,
+            194,
+            70,
+            255
+          ],
+          "bl": [
+            46,
+            90,
+            225,
+            255
+          ],
+          "br": [
+            240,
+            205,
+            41,
+            255
+          ]
+        },
+        "edges": {
+          "top": [
+            42,
+            43,
+            47,
+            255
+          ],
+          "bottom": [
+            40,
+            41,
+            45,
+            255
+          ],
+          "left": [
+            41,
+            42,
+            46,
+            255
+          ],
+          "right": [
+            41,
+            42,
+            46,
+            255
+          ],
+          "center": [
+            47,
+            67,
+            58,
+            255
+          ]
+        },
+        "meanRgb": [
+          219.17,
+          220.28,
+          218.01
+        ],
+        "maxChromaDiff": 199
+      }
+    },
+    "T05_desktop_cancel_retry": {
+      "status": "passed",
+      "syntheticP3HdrNoticesShown": true,
+      "cancelBadge": "用户已取消",
+      "retryDownloadVerified": true
+    },
+    "T06": {
+      "status": "passed",
+      "zeroExternalRequests": true,
+      "zeroUploadRequests": true,
+      "gpsStrippedVerified": true,
+      "large6000x4500FullExport": {
+        "file": "t06_large_full__s6_large_6000x4500_PhotoMagic_001.jpg",
+        "bytes": 478995,
+        "format": "JPEG",
+        "mode": "RGB",
+        "width": 6000,
+        "height": 4500,
+        "orientation": null,
+        "hasGps": false,
+        "exifKeyCount": 0,
+        "hasExifAscii": false,
+        "corners": {
+          "tl": [
+            225,
+            45,
+            46,
+            255
+          ],
+          "tr": [
+            40,
+            194,
+            70,
+            255
+          ],
+          "bl": [
+            46,
+            90,
+            225,
+            255
+          ],
+          "br": [
+            240,
+            205,
+            41,
+            255
+          ]
+        },
+        "edges": {
+          "top": [
+            42,
+            43,
+            47,
+            255
+          ],
+          "bottom": [
+            41,
+            42,
+            46,
+            255
+          ],
+          "left": [
+            41,
+            42,
+            47,
+            255
+          ],
+          "right": [
+            36,
+            37,
+            41,
+            255
+          ],
+          "center": [
+            46,
+            68,
+            56,
+            255
+          ]
+        },
+        "meanRgb": [
+          217.32,
+          218.4,
+          216.34
+        ],
+        "maxChromaDiff": 199
+      },
+      "simulatedFailureHandled": true,
+      "downscaleOptionLabel": "降尺寸导出（4096 × 3072）",
+      "userDownscaleExport": {
+        "file": "t06_downscaled__s6_large_6000x4500_PhotoMagic_003.jpg",
+        "bytes": 324225,
+        "format": "JPEG",
+        "mode": "RGB",
+        "width": 4096,
+        "height": 3072,
+        "orientation": null,
+        "hasGps": false,
+        "exifKeyCount": 0,
+        "hasExifAscii": false,
+        "corners": {
+          "tl": [
+            225,
+            45,
+            46,
+            255
+          ],
+          "tr": [
+            40,
+            194,
+            70,
+            255
+          ],
+          "bl": [
+            46,
+            90,
+            225,
+            255
+          ],
+          "br": [
+            240,
+            205,
+            41,
+            255
+          ]
+        },
+        "edges": {
+          "top": [
+            41,
+            42,
+            46,
+            255
+          ],
+          "bottom": [
+            43,
+            44,
+            48,
+            255
+          ],
+          "left": [
+            39,
+            40,
+            44,
+            255
+          ],
+          "right": [
+            46,
+            47,
+            51,
+            255
+          ],
+          "center": [
+            48,
+            68,
+            59,
+            255
+          ]
+        },
+        "meanRgb": [
+          219.51,
+          220.59,
+          218.34
+        ],
+        "maxChromaDiff": 199
+      }
+    }
+  },
+  "timings": {
+    "s1_4000x3000": {
+      "decodeToEditableMs": 122,
+      "exportCopy1Ms": 291,
+      "exportCopy2Ms": 186
+    },
+    "s6_large_6000x4500": {
+      "decodeToEditableMs": 184,
+      "exportFullSizeMs": 627
+    }
+  }
+}

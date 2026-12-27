@@ -1,0 +1,48 @@
+{
+  "browserVersion": "160.0.8195.45",
+  "networkAudit": {
+    "totalRequests": 9,
+    "externalRequests": [],
+    "uploadRequests": []
+  },
+  "results": {
+    "T17": {
+      "status": "passed",
+      "originalSeparate": true,
+      "totalBuiltinFilters": 12,
+      "groupCounts": {
+        "bright": 3,
+        "warm": 3,
+        "city": 3,
+        "bw": 3
+      },
+      "distinctCanvasOutputs": 12,
+      "bwStrictNeutralExports": {
+        "silver": {
+          "dims": "1600x1200",
+          "maxChromaDiff": 0
+        },
+        "sketch": {
+          "dims": "1600x1200",
+          "maxChromaDiff": 0
+        },
+        "ink": {
+          "dims": "1600x1200",
+          "maxChromaDiff": 0
+        }
+      },
+      "favoritesPersistedAcrossReload": true
+    },
+    "T18": {
+      "status": "passed",
+      "savedAndOverwroteDuplicate": true,
+      "rawStorageStrictWhitelistVerified": true,
+      "persistedAcrossReload": true,
+      "applyPreservedTargetCropAndFrame": true,
+      "renamedTo": "夏日海岸",
+      "deleteNonDestructiveToCurrentPhoto": true,
+      "storageFailureHandledGracefully": true,
+      "builtinFiltersStillUsableAfterStorageError": true
+    }
+  }
+}

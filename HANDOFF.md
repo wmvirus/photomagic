@@ -1,10 +1,56 @@
-# PhotoMagic v0.1 开发交接
+# PhotoMagic 换机与评审交接
 
-这是一份从零开始的开发任务。用户会把实现交给另一个模型，随后根据每轮结果评测和修改。项目当前只有设计与需求材料。若工作区后来已有实现，先检查现状和已有测试，保留有效工作。
+**从这里接着做。** 先看 [当前进度](PROGRESS.md) 和 [M4-A 独立评审](docs/reviews/M4A-audit-01.md)。上次评审对应 `d20a032`（`v0.4.0-m4a`）。M3 的六项返修已通过桌面复测，M4-A 部分通过。接下来用户想用自己的照片试滤镜。开发可以并行处理 PM-017～019 和 T19。先检查新提交，区分已交付、已复测和仅建议的工作。
 
-## 可直接发给执行模型的第一条消息
+## 在另一台电脑恢复
 
-> 请在 PhotoMagic 工作区阅读 HANDOFF.md 和 README.md，再按 docs/ 中的需求、交互、开发与验收文档执行第一阶段 M1。目标是用真实照片完成本地选择、正确显示、生成独立副本、再次打开核对。先检查已有文件和可运行环境，再实现和测试。使用已定的浅灰、石墨和莫兰迪绿。不要上传照片、覆盖原件或拿样片演示替代实际文件读写。按 docs/REVIEW.md 交付运行方法、测试证据、失败项和未测项。没有可用的 iPhone 或 HEIC 原件时先完成可独立验证的部分，明确列出缺口，不把模拟结果当成真机结果。第一轮先交付 M1 供评测。
+首次在新电脑上使用时，在存放项目的父目录执行以下命令。
+
+```sh
+git clone https://github.com/wmvirus/photomagic.git
+cd photomagic
+```
+
+如果已有仓库，进入项目目录，先用 `git status -sb` 检查分支和本地修改。当前是干净的 `main` 时可用 `git pull --ff-only`。有未保存的工作或分支分叉时先核对差异，保留本地修改。
+
+```sh
+git status -sb
+git log -5 --oneline --decorate
+git log -1 --oneline -- docs/reviews/M4A-audit-01.md
+git diff --stat d20a032 HEAD -- src scripts tests package.json
+```
+
+第三条应显示包含本轮独立评审的提交。如果找不到报告，或只看到 M1，核对仓库、分支和推送结果。最后一条只比较已提交的代码，另看 `git diff`、`git diff --cached` 和未跟踪文件。较新的报告和实际实现优先于这里的历史快照。
+
+### 只想先试自己的照片
+
+准备 Node.js 24 和 Yarn Classic 1.22.22。若已有 Node 和 npm 但缺少 Yarn，可运行 `npm install --global yarn@1.22.22`。在仓库根目录执行以下命令，无需准备 Python 或自动化样片。
+
+```sh
+yarn install --frozen-lockfile
+yarn build
+yarn vite preview --host 127.0.0.1 --port 4173 --strictPort
+```
+
+在这台电脑打开 [本机预览](http://127.0.0.1:4173/)，按 [个人实拍试片单](docs/REAL_PHOTO_TEST.md) 逐张选择照片。用完按 Ctrl+C 停止。源代码有变化后重新构建并启动。需要完整回归时看 [复测环境与命令](PROGRESS.md#retest)。
+
+**换机能带走什么**　提交并推送后，源码、锁文件、测试脚本、已归档的评审记录及公开证据随 Git 同步。旧对话、电脑上的完整试片图册、私人照片、未导出的编辑和浏览器收藏不会自动跟随。个人滤镜和收藏保存在当前浏览器的本地存储中，换设备、浏览器或网址可能看不到。要保留喜欢的效果，请另记滤镜名、强度和三项微调。
+
+## 可复制给新会话的任务
+
+**评审模型**
+
+> 请阅读 HANDOFF.md、PROGRESS.md 和最近的独立评审，先检查当前分支、工作区、最新交付报告及 d20a032 以来的变化。按现有代码复核 PM-017～019 和本轮实际交付的 M4-B 用例，给出证据、遗留风险与能否进入下一步的判断。若只有文档更新，先帮我启动本机预览，按 docs/REAL_PHOTO_TEST.md 做 PM-002 实拍试片准备。不要代替我做审美选择，不改应用代码，不上传私人照片。
+
+**开发模型**
+
+> 请在当前版本基础上查看最新评审与未结项。优先修复 PM-017 双页面覆盖、PM-018 配方版本解析和 PM-019 手机竖图操作，可并行推进 M4-B 的 T19 多选和逐张状态隔离。按独立评审中的步骤补回归。批量套用、导出和滤镜配方变更按最新确认范围执行。保留历史评审，更新进度，区分实测和未测。
+
+## 本次推送核对
+
+- 在原电脑将交接文件、[独立评审](docs/reviews/M4A-audit-01.md) 和同名证据目录 `docs/reviews/assets/m4a-audit-01/` 一起纳入提交。仅执行 `git push` 不会带走未提交的文件。
+- 提交前检查 `git status --short --untracked-files=all`、`git diff --cached --name-status` 和 `git diff --cached --check`。排除私人原件、输出、个人记录与本机生成目录，避免强制添加被忽略的文件。
+- 推送后核对 `git rev-parse HEAD` 与 `git ls-remote origin refs/heads/main` 的提交号，并把已推送的提交号交给下一台电脑。核对报告和证据已在该提交中。
 
 ## 交付次序
 

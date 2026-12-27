@@ -1,0 +1,211 @@
+{
+  "browserExecutable": "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+  "browserVersion": "160.0.8195.45",
+  "networkAudit": {
+    "totalRequests": 3,
+    "externalRequests": [],
+    "uploadRequests": []
+  },
+  "results": {
+    "T07": {
+      "status": "passed",
+      "lightTokens": {
+        "bg": "#ededef",
+        "accent": "#628574"
+      },
+      "darkTokens": {
+        "bg": "#292b2f",
+        "accent": "#a1c4b1"
+      },
+      "themeExportByteIdentical": true,
+      "responsiveViewports": [
+        "narrow-320x568",
+        "iphone-390x844",
+        "landscape-844x390",
+        "desktop-1280x800"
+      ]
+    },
+    "T08": {
+      "status": "passed",
+      "compareMatchesOriginal": true,
+      "originalFilterPreservesCropAdjustFrame": true,
+      "resetUndoable": true,
+      "continuousDragCollapsedToSingleUndo": true,
+      "newEditClearedRedo": true
+    },
+    "T09": {
+      "status": "passed",
+      "centered1to1Export": "3000x3000",
+      "edgeMoveVerified": true,
+      "flipOrientationPortrait": "2250x3000",
+      "straightenZeroEmptyCorners": true,
+      "uncommittedGuardVerified": true,
+      "cancelAndUndoVerified": true
+    },
+    "T10": {
+      "status": "passed",
+      "thumbnailsMatchCurrentPhoto": true,
+      "zeroPercentExactOriginal": true,
+      "silver100LiveMaxChromaDiff": 0,
+      "silver100JpegMaxChromaDiff": 0,
+      "filterSamples": {
+        "clear": {
+          "s0": [
+            130.29,
+            131.39,
+            121.68
+          ],
+          "s50": [
+            132.22,
+            135.14,
+            123.25
+          ],
+          "s75": [
+            133.27,
+            137.05,
+            124.14
+          ],
+          "s100": [
+            134.28,
+            138.99,
+            125.01
+          ],
+          "hash75": 271159051
+        },
+        "apricot": {
+          "s0": [
+            130.29,
+            131.39,
+            121.68
+          ],
+          "s50": [
+            137.61,
+            135.21,
+            116.65
+          ],
+          "s75": [
+            141.1,
+            137.11,
+            114.03
+          ],
+          "s100": [
+            144.78,
+            139.04,
+            111.53
+          ],
+          "hash75": 1884838798
+        },
+        "silver": {
+          "s0": [
+            130.29,
+            131.39,
+            121.68
+          ],
+          "s50": [
+            130.02,
+            130.53,
+            125.68
+          ],
+          "s75": [
+            129.91,
+            130.17,
+            127.68
+          ],
+          "s100": [
+            129.67,
+            129.67,
+            129.67
+          ],
+          "hash75": 1199238575
+        }
+      }
+    },
+    "T11": {
+      "status": "passed",
+      "brightnessRangeVerified": true,
+      "singleItemResetIsolated": true,
+      "preservedAcrossToolsAndCompare": true
+    },
+    "T12": {
+      "status": "passed",
+      "frameResults": {
+        "white": {
+          "dims": "3360x3360",
+          "topEdge": [
+            255,
+            255,
+            255,
+            255
+          ],
+          "bottomEdge": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "black": {
+          "dims": "3360x3360",
+          "topEdge": [
+            0,
+            0,
+            0,
+            255
+          ],
+          "bottomEdge": [
+            0,
+            0,
+            0,
+            255
+          ]
+        },
+        "polaroid": {
+          "dims": "3360x3684",
+          "topEdge": [
+            255,
+            255,
+            255,
+            255
+          ],
+          "bottomEdge": [
+            255,
+            255,
+            255,
+            255
+          ]
+        },
+        "none": {
+          "dims": "3000x3000",
+          "topEdge": [
+            42,
+            43,
+            47,
+            255
+          ],
+          "bottomEdge": [
+            40,
+            41,
+            45,
+            255
+          ]
+        }
+      }
+    },
+    "T13": {
+      "status": "passed",
+      "plannedDims": "1649 × 1393",
+      "exportedDims": "1649x1393",
+      "polaroidBorderPureWhite": [
+        255,
+        255,
+        255,
+        255
+      ],
+      "reopenDimsMatched": true,
+      "exportMs": 152
+    }
+  },
+  "timings": {
+    "dragInteractionAvgMs": 50.3
+  }
+}
