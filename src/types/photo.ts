@@ -141,6 +141,7 @@ export type SaveDeliveryStatus =
   | 'confirmed-saved'
   | 'handed-to-system'
   | 'handed-to-download'
+  | 'blocked-same-name'
   | 'cancelled'
   | 'failed';
 

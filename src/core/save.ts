@@ -19,9 +19,10 @@ interface FileSystemWritable {
   close(): Promise<void>;
 }
 
-interface FileSystemFileHandleLike {
+export interface FileSystemFileHandleLike {
   name: string;
   createWritable(): Promise<FileSystemWritable>;
+  isSameEntry?: (other: FileSystemFileHandleLike) => Promise<boolean>;
 }
 
 type WindowWithFilePicker = Window & {
@@ -34,6 +35,11 @@ export interface SaveCapabilities {
   canWebShareFiles: boolean;
   canSaveFilePicker: boolean;
   isTouchMobile: boolean;
+}
+
+export interface SaveDeliveryContext {
+  sourceFileName?: string;
+  sourceFileHandle?: FileSystemFileHandleLike | null;
 }
 
 export function getSaveCapabilities(): SaveCapabilities {
@@ -70,6 +76,14 @@ export function getSaveCapabilities(): SaveCapabilities {
   };
 }
 
+export function isSameNormalizedFilename(
+  a?: string | null,
+  b?: string | null,
+): boolean {
+  if (!a || !b) return false;
+  return a.trim().toLowerCase() === b.trim().toLowerCase();
+}
+
 function triggerAnchorDownload(artifact: RenderedExportArtifact): void {
   const url = URL.createObjectURL(artifact.blob);
   const link = document.createElement('a');
@@ -88,6 +102,7 @@ function triggerAnchorDownload(artifact: RenderedExportArtifact): void {
 export async function deliverExportArtifact(
   artifact: RenderedExportArtifact,
   preferredMethod: 'auto' | 'download' | 'web-share' = 'auto',
+  context?: SaveDeliveryContext,
 ): Promise<SaveDeliveryOutcome> {
   const caps = getSaveCapabilities();
 
@@ -147,7 +162,6 @@ export async function deliverExportArtifact(
           errorCode: 'GESTURE_EXPIRED',
         };
       }
-      // If Web Share fails for non-abort reason, report cleanly without falsely claiming success
       return {
         status: 'failed',
         method: 'web-share',
@@ -162,9 +176,13 @@ export async function deliverExportArtifact(
     }
   }
 
-  // 3. Desktop File System Access API (confirms actual local disk write)
+  // 3. Desktop File System Access API (validates target before writing to protect source file)
   const picker = (window as WindowWithFilePicker).showSaveFilePicker;
-  if (preferredMethod === 'auto' && !caps.isTouchMobile && typeof picker === 'function') {
+  if (
+    preferredMethod === 'auto' &&
+    !caps.isTouchMobile &&
+    typeof picker === 'function'
+  ) {
     const ext = `.${getExtensionForMime(artifact.mimeType)}`;
     const desc =
       artifact.mimeType === 'image/png' ? 'PNG 图像副本' : 'JPEG 图像副本';
@@ -178,17 +196,58 @@ export async function deliverExportArtifact(
           },
         ],
       });
+
+      // PM-003 Guard 1: Exact handle identity check when available
+      if (
+        context?.sourceFileHandle &&
+        typeof handle.isSameEntry === 'function'
+      ) {
+        try {
+          if (await handle.isSameEntry(context.sourceFileHandle)) {
+            return {
+              status: 'blocked-same-name',
+              method: 'file-picker',
+              message: '已阻止覆盖原照片文件',
+              detail: `检测到所选目标与当前源照片「${handle.name}」指向同一文件，未执行写入。请另选副本文件名或改用直接下载。`,
+              artifact,
+              errorCode: 'SAME_SOURCE_TARGET',
+            };
+          }
+        } catch {
+          // Fall through to filename protection check
+        }
+      }
+
+      // PM-003 Guard 2: When browser cannot inspect full disk path, block same-named target before createWritable()
+      if (
+        context?.sourceFileName &&
+        isSameNormalizedFilename(handle.name, context.sourceFileName)
+      ) {
+        return {
+          status: 'blocked-same-name',
+          method: 'file-picker',
+          message: `已阻止写入与原图同名的「${handle.name}」`,
+          detail:
+            '浏览器无法确认同名目标是否指向原照片所在路径，为避免覆盖原件已中止写入。请重新另选其他副本名，或直接下载独立副本。',
+          artifact,
+          errorCode: 'SAME_NAME_AS_SOURCE',
+        };
+      }
+
       const writable = await handle.createWritable();
       await writable.write(artifact.blob);
       await writable.close();
+      const targetName = handle.name || artifact.filename;
       return {
         status: 'confirmed-saved',
         method: 'file-picker',
         message: '副本已写入所选位置',
-        detail: `已将「${handle.name}」保存到你选择的本地目录，原照片未被修改。`,
+        detail: context?.sourceFileName
+          ? `已将副本「${targetName}」写入所选目录（文件名与原图「${context.sourceFileName}」不同）。`
+          : `已将副本「${targetName}」写入所选目录。`,
         artifact: {
           ...artifact,
-          filename: handle.name || artifact.filename,
+          filename: targetName,
         },
       };
     } catch (err) {
@@ -197,11 +256,11 @@ export async function deliverExportArtifact(
           status: 'cancelled',
           method: 'file-picker',
           message: '已取消保存',
-          detail: '未写入新文件，当前照片与编辑状态已保留。你可以重新点击另存或返回查看。',
+          detail:
+            '未写入新文件，当前照片与编辑状态已保留。你可以重新点击另存或返回查看。',
           artifact,
         };
       }
-      // Fall through to honest failure message with download retry option
       return {
         status: 'failed',
         method: 'file-picker',

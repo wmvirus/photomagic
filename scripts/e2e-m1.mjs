@@ -471,11 +471,13 @@ async function main() {
       },
       prevIdGps,
     );
+    await page.click('[data-testid="btn-more-menu"]');
     await page.click('[data-testid="btn-toggle-info"]');
     const gpsInfoText = (await page.textContent('[data-testid="photo-info-panel"]')) || '';
     if (!gpsInfoText.includes('GPS')) {
       throw new Error('T06 GPS metadata not detected on source');
     }
+    await page.click('[data-testid="btn-close-info"]');
     await page.click('[data-testid="btn-open-preview"]');
     const gpsExp = await saveViaDownload(page, 't06_gps_stripped');
     const gpsOutInfo = verifyImageWithPillow(gpsExp.outPath);

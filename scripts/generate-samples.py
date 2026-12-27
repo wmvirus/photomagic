@@ -180,6 +180,60 @@ def main() -> None:
     p3_bytes = inject_jpeg_segment(p3_bytes, 0xE1, xmp_payload)
     (OUT_DIR / "s6_synthetic_p3_hdr_markers.jpg").write_bytes(p3_bytes)
 
+    # S5: Synthetic multi-scene color & tone fixture (sky/clouds, foliage, sunset, neutral whites/grays, fur/stone lines)
+    s5_w, s5_h = 1600, 1200
+    s5 = Image.new("RGB", (s5_w, s5_h), (240, 240, 240))
+    s5_draw = ImageDraw.Draw(s5)
+
+    # Top-left: Blue sky + white clouds
+    for y in range(0, 600):
+        t = y / 600.0
+        r = int(68 + 72 * t)
+        g = int(132 + 68 * t)
+        b = int(214 + 30 * t)
+        s5_draw.line([(0, y), (800, y)], fill=(r, g, b))
+    s5_draw.ellipse([110, 140, 420, 290], fill=(246, 248, 250))
+    s5_draw.ellipse([260, 180, 560, 330], fill=(252, 252, 252))
+    s5_draw.ellipse([470, 130, 720, 270], fill=(238, 242, 247))
+
+    # Top-right: Warm sunset + golden architecture silhouettes
+    for y in range(0, 600):
+        t = y / 600.0
+        r = int(235 - 35 * t)
+        g = int(145 - 55 * t)
+        b = int(85 - 45 * t)
+        s5_draw.line([(800, y), (1600, y)], fill=(r, g, b))
+    s5_draw.ellipse([1120, 140, 1320, 340], fill=(252, 224, 155))
+    s5_draw.rectangle([860, 380, 1020, 600], fill=(64, 52, 56))
+    s5_draw.rectangle([1060, 310, 1210, 600], fill=(48, 42, 48))
+    s5_draw.rectangle([1340, 350, 1540, 600], fill=(74, 58, 54))
+
+    # Bottom-left: Natural foliage greens & terracotta warmth
+    s5_draw.rectangle([0, 600, 800, 1200], fill=(74, 118, 66))
+    for idx, (cx, cy, rad, col) in enumerate([
+        (160, 760, 110, (92, 146, 78)),
+        (350, 740, 130, (62, 106, 56)),
+        (560, 770, 120, (112, 156, 86)),
+        (220, 980, 115, (186, 128, 86)),
+        (480, 990, 125, (208, 152, 104)),
+        (660, 950, 95, (148, 112, 82)),
+    ]):
+        s5_draw.ellipse([cx - rad, cy - rad, cx + rad, cy + rad], fill=col)
+
+    # Bottom-right: Neutral grayscale ramp + white/orange fur-like fine strokes
+    s5_draw.rectangle([800, 600, 1600, 1200], fill=(38, 40, 44))
+    gray_steps = [250, 215, 175, 132, 92, 56, 26]
+    step_w = 800 // len(gray_steps)
+    for idx, gval in enumerate(gray_steps):
+        gx0 = 800 + idx * step_w
+        s5_draw.rectangle([gx0, 630, gx0 + step_w - 6, 890], fill=(gval, gval, gval))
+    # Fine fur / stone detail lines
+    for x in range(820, 1580, 8):
+        shade = 225 if (x // 8) % 2 == 0 else 95
+        s5_draw.line([(x, 920), (x + 12, 1170)], fill=(shade, shade, shade), width=3)
+
+    s5.save(OUT_DIR / "s5_scene_palette.jpg", "JPEG", quality=94)
+
     print(f"Generated samples in {OUT_DIR}:")
     for p in sorted(OUT_DIR.iterdir()):
         print(f"  {p.name:34s} {p.stat().st_size:>10d} bytes")

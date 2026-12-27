@@ -8,8 +8,10 @@ import {
   type DragEvent,
 } from 'react';
 import type {
+  DetectedFormat,
   EditRecipe,
   ExportMimeType,
+  NormalizedCropRect,
   RenderedExportArtifact,
   SaveDeliveryOutcome,
   SourcePhoto,
@@ -30,21 +32,80 @@ import {
   suggestFallbackLongEdge,
 } from './core/pipeline';
 import { deliverExportArtifact, getSaveCapabilities } from './core/save';
+import { getFilterDefinition } from './core/filters';
+import type { FrameType } from './core/frames';
+import {
+  computeSafeFrameMetrics,
+  fitMaxCropForAspect,
+  getDefaultOrientationForSize,
+  getTargetAspectRatio,
+  isFullCrop,
+  rotateCropRect90,
+  type AspectOrientation,
+  type CropAspectPreset,
+} from './core/geometry';
+import {
+  cloneRecipe,
+  commitRecipeChange,
+  commitTransientDrag,
+  createRecipeHistory,
+  isRecipeModified,
+  redoRecipeHistory,
+  replaceRecipeTransient,
+  resetRecipeInHistory,
+  undoRecipeHistory,
+  type RecipeHistoryState,
+} from './core/history';
 import { useTheme } from './hooks/useTheme';
 import { PhotoCanvas } from './components/PhotoCanvas';
+import { CropWorkspace } from './components/CropWorkspace';
 import {
+  AdjustPanel,
+  CropPanel,
+  FilterPanel,
+  FramePanel,
+} from './components/EditorPanels';
+import {
+  AdjustToolIcon,
   AlertIcon,
   BackIcon,
   BrandMarkIcon,
   CheckCircleIcon,
+  CompareIcon,
+  CropToolIcon,
+  FilterToolIcon,
   FolderIcon,
+  FrameToolIcon,
   InfoIcon,
   MoonIcon,
+  MoreIcon,
   PhotoIcon,
+  RedoIcon,
+  ResetIcon,
   SunIcon,
+  UndoIcon,
 } from './components/Icons';
 
 type ViewMode = 'landing' | 'viewer' | 'preview' | 'result';
+type EditorTool = 'crop' | 'filter' | 'adjust' | 'frame';
+type ExportPhase = 'idle' | 'encoding' | 'delivering';
+
+interface CropDraftState {
+  rotate90: 0 | 1 | 2 | 3;
+  straightenDeg: number;
+  crop: NormalizedCropRect;
+  aspectPreset: CropAspectPreset;
+  aspectOrientation: AspectOrientation;
+}
+
+type PendingCropNavigation =
+  | { type: 'tool'; tool: EditorTool }
+  | { type: 'preview' };
+
+type PendingReplaceAction =
+  | { type: 'pick-photo' }
+  | { type: 'pick-file' }
+  | { type: 'drop'; file: File };
 
 interface LoadErrorState {
   title: string;
@@ -55,13 +116,15 @@ interface LoadErrorState {
 interface ExportFailureState {
   message: string;
   code: string;
-  suggestedMaxLongEdge: number;
-  suggestedWidth: number;
-  suggestedHeight: number;
+  suggestedMaxLongEdge?: number;
+  suggestedWidth?: number;
+  suggestedHeight?: number;
+  actualFormat?: DetectedFormat;
 }
 
 const DEFAULT_JPEG_QUALITY = 0.95;
 const DEFAULT_JPEG_BACKGROUND = '#FFFFFF';
+const ORIGINAL_RECIPE = createDefaultRecipe();
 
 function formatBytes(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
@@ -91,12 +154,106 @@ function entrySourceLabel(source: SourcePhoto['entrySource']): string {
   }
 }
 
+function createDraftFromRecipe(
+  photo: SourcePhoto,
+  recipe: EditRecipe,
+): CropDraftState {
+  const safe = computeSafeFrameMetrics(
+    photo.width,
+    photo.height,
+    recipe.rotate90,
+    recipe.straightenDeg,
+  );
+  const full = isFullCrop(recipe.crop);
+  const cropW = recipe.crop.width * safe.safePxWidth;
+  const cropH = recipe.crop.height * safe.safePxHeight;
+  const cropAspect = cropW / Math.max(1, cropH);
+
+  let aspectPreset: CropAspectPreset = 'free';
+  if (full) {
+    aspectPreset = 'original';
+  } else if (Math.abs(cropAspect - 1) < 0.015) {
+    aspectPreset = '1:1';
+  } else if (
+    Math.abs(cropAspect - 4 / 3) < 0.015 ||
+    Math.abs(cropAspect - 3 / 4) < 0.015
+  ) {
+    aspectPreset = '4:3';
+  } else if (
+    Math.abs(cropAspect - 3 / 2) < 0.015 ||
+    Math.abs(cropAspect - 2 / 3) < 0.015
+  ) {
+    aspectPreset = '3:2';
+  } else if (
+    Math.abs(cropAspect - 16 / 9) < 0.015 ||
+    Math.abs(cropAspect - 9 / 16) < 0.015
+  ) {
+    aspectPreset = '16:9';
+  }
+
+  return {
+    rotate90: recipe.rotate90,
+    straightenDeg: recipe.straightenDeg,
+    crop: { ...recipe.crop },
+    aspectPreset,
+    aspectOrientation: getDefaultOrientationForSize(cropW, cropH),
+  };
+}
+
+function isCropDraftDifferent(
+  draft: CropDraftState | null,
+  recipe: EditRecipe,
+): boolean {
+  if (!draft) return false;
+  return (
+    draft.rotate90 !== recipe.rotate90 ||
+    Math.abs(draft.straightenDeg - recipe.straightenDeg) > 1e-4 ||
+    Math.abs(draft.crop.left - recipe.crop.left) > 1e-5 ||
+    Math.abs(draft.crop.top - recipe.crop.top) > 1e-5 ||
+    Math.abs(draft.crop.width - recipe.crop.width) > 1e-5 ||
+    Math.abs(draft.crop.height - recipe.crop.height) > 1e-5
+  );
+}
+
+function renderReadableFilename(filename: string) {
+  const dotIdx = filename.lastIndexOf('.');
+  if (dotIdx <= 0) return filename;
+  return (
+    <>
+      <span>{filename.slice(0, dotIdx)}</span>
+      <span className="pm-filename-ext">{filename.slice(dotIdx)}</span>
+    </>
+  );
+}
+
 export function App() {
   const { theme, toggleTheme } = useTheme();
 
   const [photo, setPhoto] = useState<SourcePhoto | null>(null);
-  const [recipe, setRecipe] = useState<EditRecipe>(() => createDefaultRecipe());
+  const [history, setHistory] = useState<RecipeHistoryState>(() =>
+    createRecipeHistory(),
+  );
+  const recipe = history.present;
+  const [recipeRevision, setRecipeRevision] = useState(0);
+  const [lastSavedRevision, setLastSavedRevision] = useState<number>(0);
+
   const [view, setView] = useState<ViewMode>('landing');
+  const [activeTool, setActiveTool] = useState<EditorTool>('filter');
+  const [lastNonCropTool, setLastNonCropTool] = useState<
+    Exclude<EditorTool, 'crop'>
+  >('filter');
+  const [isComparing, setIsComparing] = useState(false);
+  const [isSliderDragging, setIsSliderDragging] = useState(false);
+
+  const [cropDraft, setCropDraft] = useState<CropDraftState | null>(null);
+  const [pendingCropNav, setPendingCropNav] =
+    useState<PendingCropNavigation | null>(null);
+  const [pendingReplaceAction, setPendingReplaceAction] =
+    useState<PendingReplaceAction | null>(null);
+  const [afterSaveReplace, setAfterSaveReplace] =
+    useState<PendingReplaceAction | null>(null);
+
+  const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [showInfoPanel, setShowInfoPanel] = useState(false);
 
   const [isLoading, setIsLoading] = useState(false);
@@ -105,7 +262,8 @@ export function App() {
   const [isDragging, setIsDragging] = useState(false);
 
   const [exportFormat, setExportFormat] = useState<ExportMimeType>('image/jpeg');
-  const [isExporting, setIsExporting] = useState(false);
+  const [exportPhase, setExportPhaseState] = useState<ExportPhase>('idle');
+  const isExporting = exportPhase !== 'idle';
   const [exportStageText, setExportStageText] = useState('');
   const [exportOutcome, setExportOutcome] = useState<SaveDeliveryOutcome | null>(
     null,
@@ -119,13 +277,40 @@ export function App() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const loadRunIdRef = useRef(0);
   const loadAbortRef = useRef<AbortController | null>(null);
+  const exportRunIdRef = useRef(0);
   const exportAbortRef = useRef<AbortController | null>(null);
   const nameTrackerRef = useRef(new CopyNameTracker());
   const currentPhotoRef = useRef<SourcePhoto | null>(null);
+  const dragSnapshotRef = useRef<EditRecipe | null>(null);
+  const latestRecipeRef = useRef<EditRecipe>(recipe);
+  const recipeRevisionRef = useRef(recipeRevision);
+  const isExportingRef = useRef(isExporting);
+  const moreMenuRef = useRef<HTMLDivElement | null>(null);
 
   currentPhotoRef.current = photo;
+  latestRecipeRef.current = recipe;
+  recipeRevisionRef.current = recipeRevision;
+  isExportingRef.current = isExporting;
+
+  const setExportPhase = useCallback((next: ExportPhase) => {
+    isExportingRef.current = next !== 'idle';
+    setExportPhaseState(next);
+  }, []);
 
   const saveCaps = useMemo(() => getSaveCapabilities(), []);
+  const canUndo = history.past.length > 0;
+  const canRedo = history.future.length > 0;
+  const hasEdits = useMemo(() => isRecipeModified(recipe), [recipe]);
+  const draftHasChanges = useMemo(
+    () => activeTool === 'crop' && isCropDraftDifferent(cropDraft, recipe),
+    [activeTool, cropDraft, recipe],
+  );
+  const hasUnsavedChanges = useMemo(
+    () =>
+      photo !== null &&
+      ((hasEdits && lastSavedRevision !== recipeRevision) || draftHasChanges),
+    [photo, hasEdits, lastSavedRevision, recipeRevision, draftHasChanges],
+  );
 
   useEffect(() => {
     return () => {
@@ -135,16 +320,197 @@ export function App() {
     };
   }, []);
 
-  const openPhotoPicker = useCallback(() => {
+  // Close secondary menu on outside pointerdown or Escape
+  useEffect(() => {
+    if (!showMoreMenu) return;
+    const onPointerDown = (e: globalThis.PointerEvent) => {
+      if (
+        moreMenuRef.current &&
+        !moreMenuRef.current.contains(e.target as Node)
+      ) {
+        setShowMoreMenu(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowMoreMenu(false);
+    };
+    window.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      window.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [showMoreMenu]);
+
+  /* ---------------- History & Slider Drag Helpers ---------------- */
+
+  const bumpRevision = useCallback(() => {
+    setRecipeRevision((r) => r + 1);
+  }, []);
+
+  const commitChange = useCallback(
+    (updater: (prev: EditRecipe) => EditRecipe) => {
+      setIsComparing(false);
+      setHistory((prev) => {
+        const next = commitRecipeChange(prev, updater(prev.present));
+        if (next !== prev) {
+          setRecipeRevision((r) => r + 1);
+        }
+        return next;
+      });
+    },
+    [],
+  );
+
+  const handleSliderDragStart = useCallback(() => {
+    setIsComparing(false);
+    setIsSliderDragging(true);
+    dragSnapshotRef.current = cloneRecipe(latestRecipeRef.current);
+  }, []);
+
+  const handleSliderTransientOrCommit = useCallback(
+    (updater: (prev: EditRecipe) => EditRecipe) => {
+      setIsComparing(false);
+      if (dragSnapshotRef.current) {
+        setHistory((prev) =>
+          replaceRecipeTransient(prev, updater(prev.present)),
+        );
+      } else {
+        setHistory((prev) => {
+          const next = commitRecipeChange(prev, updater(prev.present));
+          if (next !== prev) {
+            setRecipeRevision((r) => r + 1);
+          }
+          return next;
+        });
+      }
+    },
+    [],
+  );
+
+  const handleSliderDragEnd = useCallback(() => {
+    setIsSliderDragging(false);
+    const snap = dragSnapshotRef.current;
+    if (!snap) return;
+    dragSnapshotRef.current = null;
+    setHistory((prev) => {
+      const next = commitTransientDrag(prev, snap, prev.present);
+      if (next.past.length !== prev.past.length) {
+        setRecipeRevision((r) => r + 1);
+      }
+      return next;
+    });
+  }, []);
+
+  const handleUndo = useCallback(() => {
+    if (activeTool === 'crop' || isExporting) return;
+    setIsComparing(false);
+    setHistory((prev) => {
+      const next = undoRecipeHistory(prev);
+      if (next !== prev) {
+        setRecipeRevision((r) => r + 1);
+      }
+      return next;
+    });
+  }, [activeTool, isExporting]);
+
+  const handleRedo = useCallback(() => {
+    if (activeTool === 'crop' || isExporting) return;
+    setIsComparing(false);
+    setHistory((prev) => {
+      const next = redoRecipeHistory(prev);
+      if (next !== prev) {
+        setRecipeRevision((r) => r + 1);
+      }
+      return next;
+    });
+  }, [activeTool, isExporting]);
+
+  const handleResetPhoto = useCallback(() => {
+    if (isExporting) return;
+    setIsComparing(false);
+    setShowMoreMenu(false);
+    setCropDraft(null);
+    if (activeTool === 'crop') {
+      setActiveTool(lastNonCropTool);
+    }
+    setHistory((prev) => {
+      const next = resetRecipeInHistory(prev);
+      if (next !== prev) {
+        setRecipeRevision((r) => r + 1);
+      }
+      return next;
+    });
+  }, [activeTool, lastNonCropTool, isExporting]);
+
+  // Desktop keyboard shortcuts (Space compare, Ctrl/Cmd+Z undo, Ctrl/Cmd+Shift+Z / Ctrl+Y redo)
+  useEffect(() => {
+    if (view !== 'viewer' || !photo || isExporting) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const tag = target?.tagName?.toLowerCase() ?? '';
+      const isFormControl =
+        tag === 'input' || tag === 'textarea' || tag === 'select';
+      const isButton = tag === 'button';
+
+      if ((e.ctrlKey || e.metaKey) && !e.altKey) {
+        const key = e.key.toLowerCase();
+        if (key === 'z' && !isFormControl) {
+          e.preventDefault();
+          if (e.shiftKey) {
+            handleRedo();
+          } else {
+            handleUndo();
+          }
+          return;
+        }
+        if (key === 'y' && !isFormControl) {
+          e.preventDefault();
+          handleRedo();
+          return;
+        }
+      }
+
+      if (
+        e.code === 'Space' &&
+        !isFormControl &&
+        !isButton &&
+        activeTool !== 'crop' &&
+        !pendingCropNav &&
+        !pendingReplaceAction
+      ) {
+        e.preventDefault();
+        setIsComparing((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [
+    view,
+    photo,
+    isExporting,
+    activeTool,
+    pendingCropNav,
+    pendingReplaceAction,
+    handleUndo,
+    handleRedo,
+  ]);
+
+  /* ---------------- File Picking & Decoding ---------------- */
+
+  const triggerPhotoPickerNow = useCallback(() => {
     photoInputRef.current?.click();
   }, []);
 
-  const openFilePicker = useCallback(() => {
+  const triggerFilePickerNow = useCallback(() => {
     fileInputRef.current?.click();
   }, []);
 
   const handleFileLoad = useCallback(
     async (file: File, entrySource: SourcePhoto['entrySource']) => {
+      // PM-004: never allow photo loading while an export is in flight
+      if (isExportingRef.current) return;
+
       loadAbortRef.current?.abort();
       const abortController = new AbortController();
       loadAbortRef.current = abortController;
@@ -161,17 +527,31 @@ export function App() {
           abortController.signal,
         );
 
-        if (runId !== loadRunIdRef.current) {
+        if (runId !== loadRunIdRef.current || isExportingRef.current) {
           disposeSourcePhoto(decoded);
           return;
         }
 
+        // Invalidate any stale export task IDs when switching to a new photo
+        exportRunIdRef.current += 1;
+
         const prevPhoto = currentPhotoRef.current;
         setPhoto(decoded);
-        setRecipe(createDefaultRecipe());
+        setHistory(createRecipeHistory());
+        setRecipeRevision(0);
+        setLastSavedRevision(0);
+        setActiveTool('filter');
+        setLastNonCropTool('filter');
+        setCropDraft(null);
+        setPendingCropNav(null);
+        setPendingReplaceAction(null);
+        setAfterSaveReplace(null);
+        setIsComparing(false);
+        setIsSliderDragging(false);
         setExportFormat('image/jpeg');
         setExportOutcome(null);
         setExportFailure(null);
+        setShowMoreMenu(false);
         setShowInfoPanel(false);
         setView('viewer');
         setNamePreviewTick((t) => t + 1);
@@ -212,6 +592,91 @@ export function App() {
     [],
   );
 
+  // PM-005: Unified guard for ALL photo-replace entry points (menu, result page, drag-drop)
+  const requestReplacePhoto = useCallback(
+    (action: PendingReplaceAction) => {
+      if (isExportingRef.current) return;
+      setShowMoreMenu(false);
+
+      if (!hasUnsavedChanges) {
+        if (action.type === 'pick-photo') {
+          triggerPhotoPickerNow();
+        } else if (action.type === 'pick-file') {
+          triggerFilePickerNow();
+        } else {
+          void handleFileLoad(action.file, 'drop');
+        }
+        return;
+      }
+
+      setPendingReplaceAction(action);
+    },
+    [
+      hasUnsavedChanges,
+      triggerPhotoPickerNow,
+      triggerFilePickerNow,
+      handleFileLoad,
+    ],
+  );
+
+  const openPhotoPicker = useCallback(() => {
+    requestReplacePhoto({ type: 'pick-photo' });
+  }, [requestReplacePhoto]);
+
+  const openFilePicker = useCallback(() => {
+    requestReplacePhoto({ type: 'pick-file' });
+  }, [requestReplacePhoto]);
+
+  const handleUnsavedDiscardAndReplace = useCallback(() => {
+    const action = pendingReplaceAction;
+    setPendingReplaceAction(null);
+    if (!action) return;
+    // Note: Do NOT wipe current recipe or crop draft here!
+    // If user cancels the picker or chooses a corrupt file, old edits remain 100% intact.
+    if (action.type === 'pick-photo') {
+      triggerPhotoPickerNow();
+    } else if (action.type === 'pick-file') {
+      triggerFilePickerNow();
+    } else {
+      void handleFileLoad(action.file, 'drop');
+    }
+  }, [
+    pendingReplaceAction,
+    triggerPhotoPickerNow,
+    triggerFilePickerNow,
+    handleFileLoad,
+  ]);
+
+  const handleUnsavedSaveThenReplace = useCallback(() => {
+    const action = pendingReplaceAction;
+    setPendingReplaceAction(null);
+    if (!action) return;
+
+    // If user had an uncommitted crop draft, apply it so Preview reflects their work
+    if (draftHasChanges && cropDraft) {
+      commitChange((prev) => ({
+        ...prev,
+        rotate90: cropDraft.rotate90,
+        straightenDeg: cropDraft.straightenDeg,
+        crop: { ...cropDraft.crop },
+      }));
+      setCropDraft(null);
+      setActiveTool(lastNonCropTool);
+    }
+
+    setAfterSaveReplace(action);
+    setIsComparing(false);
+    setExportOutcome(null);
+    setExportFailure(null);
+    setView('preview');
+  }, [
+    pendingReplaceAction,
+    draftHasChanges,
+    cropDraft,
+    commitChange,
+    lastNonCropTool,
+  ]);
+
   const handleCancelLoad = useCallback(() => {
     loadRunIdRef.current += 1;
     loadAbortRef.current?.abort();
@@ -227,7 +692,6 @@ export function App() {
     ) => {
       const files = e.currentTarget.files;
       const selected = files && files.length > 0 ? files[0] : null;
-      // Always reset input so re-selecting the same file still fires onChange.
       e.currentTarget.value = '';
       if (!selected) {
         return;
@@ -237,10 +701,14 @@ export function App() {
     [handleFileLoad],
   );
 
-  const handleDragOver = useCallback((e: DragEvent) => {
-    e.preventDefault();
-    if (!isDragging) setIsDragging(true);
-  }, [isDragging]);
+  const handleDragOver = useCallback(
+    (e: DragEvent) => {
+      e.preventDefault();
+      if (isExportingRef.current) return;
+      if (!isDragging) setIsDragging(true);
+    },
+    [isDragging],
+  );
 
   const handleDragLeave = useCallback((e: DragEvent) => {
     e.preventDefault();
@@ -251,13 +719,368 @@ export function App() {
     (e: DragEvent) => {
       e.preventDefault();
       setIsDragging(false);
+      // PM-004: Ignore drops during active export
+      if (isExportingRef.current) return;
       const file = e.dataTransfer?.files?.[0];
       if (file) {
-        void handleFileLoad(file, 'drop');
+        // PM-005: Route drag-drop through the same unsaved-edits & crop-draft guard
+        requestReplacePhoto({ type: 'drop', file });
       }
     },
-    [handleFileLoad],
+    [requestReplacePhoto],
   );
+
+  /* ---------------- Tool Switching & Crop Draft Actions ---------------- */
+
+  const executePendingCropNav = useCallback((nav: PendingCropNavigation) => {
+    if (nav.type === 'tool') {
+      setActiveTool(nav.tool);
+      if (nav.tool !== 'crop') {
+        setLastNonCropTool(nav.tool);
+      }
+    } else if (nav.type === 'preview') {
+      setExportOutcome(null);
+      setExportFailure(null);
+      setIsComparing(false);
+      setView('preview');
+    }
+  }, []);
+
+  const handleSelectTool = useCallback(
+    (tool: EditorTool) => {
+      if (!photo || isExporting) return;
+      setShowMoreMenu(false);
+      setIsComparing(false);
+
+      if (tool === activeTool) return;
+
+      if (activeTool === 'crop' && draftHasChanges) {
+        setPendingCropNav({ type: 'tool', tool });
+        return;
+      }
+
+      if (tool === 'crop') {
+        setCropDraft(createDraftFromRecipe(photo, recipe));
+        setActiveTool('crop');
+      } else {
+        setCropDraft(null);
+        setActiveTool(tool);
+        setLastNonCropTool(tool);
+      }
+    },
+    [photo, isExporting, activeTool, draftHasChanges, recipe],
+  );
+
+  const handleOpenPreview = useCallback(() => {
+    if (isExporting) return;
+    setShowMoreMenu(false);
+    if (draftHasChanges) {
+      setPendingCropNav({ type: 'preview' });
+      return;
+    }
+    setCropDraft(null);
+    if (activeTool === 'crop') {
+      setActiveTool(lastNonCropTool);
+    }
+    setIsComparing(false);
+    setExportOutcome(null);
+    setExportFailure(null);
+    setView('preview');
+  }, [isExporting, draftHasChanges, activeTool, lastNonCropTool]);
+
+  const applyCropDraft = useCallback(() => {
+    if (!cropDraft) return;
+    commitChange((prev) => ({
+      ...prev,
+      rotate90: cropDraft.rotate90,
+      straightenDeg: cropDraft.straightenDeg,
+      crop: { ...cropDraft.crop },
+    }));
+    setCropDraft(null);
+    setActiveTool(lastNonCropTool);
+  }, [cropDraft, commitChange, lastNonCropTool]);
+
+  const cancelCropDraft = useCallback(() => {
+    setCropDraft(null);
+    setActiveTool(lastNonCropTool);
+  }, [lastNonCropTool]);
+
+  const handleCropGuardApply = useCallback(() => {
+    if (cropDraft) {
+      commitChange((prev) => ({
+        ...prev,
+        rotate90: cropDraft.rotate90,
+        straightenDeg: cropDraft.straightenDeg,
+        crop: { ...cropDraft.crop },
+      }));
+    }
+    const nav = pendingCropNav;
+    setCropDraft(null);
+    setPendingCropNav(null);
+    if (nav) {
+      if (nav.type === 'preview') {
+        setActiveTool(lastNonCropTool);
+      }
+      executePendingCropNav(nav);
+    }
+  }, [
+    cropDraft,
+    commitChange,
+    pendingCropNav,
+    lastNonCropTool,
+    executePendingCropNav,
+  ]);
+
+  const handleCropGuardDiscard = useCallback(() => {
+    const nav = pendingCropNav;
+    setCropDraft(null);
+    setPendingCropNav(null);
+    if (nav) {
+      if (nav.type === 'preview') {
+        setActiveTool(lastNonCropTool);
+      }
+      executePendingCropNav(nav);
+    }
+  }, [pendingCropNav, lastNonCropTool, executePendingCropNav]);
+
+  const handleCropSelectPreset = useCallback(
+    (preset: CropAspectPreset) => {
+      if (!photo) return;
+      setCropDraft((prev) => {
+        if (!prev) return prev;
+        const safe = computeSafeFrameMetrics(
+          photo.width,
+          photo.height,
+          prev.rotate90,
+          prev.straightenDeg,
+        );
+        const safeAspect = safe.safePxWidth / safe.safePxHeight;
+        let nextOrientation = prev.aspectOrientation;
+        if (preset === 'original') {
+          nextOrientation = getDefaultOrientationForSize(
+            safe.safePxWidth,
+            safe.safePxHeight,
+          );
+        }
+        const targetAspect = getTargetAspectRatio(
+          preset,
+          nextOrientation,
+          safeAspect,
+        );
+        if (targetAspect === null) {
+          return {
+            ...prev,
+            aspectPreset: preset,
+            aspectOrientation: nextOrientation,
+          };
+        }
+        const cx = prev.crop.left + prev.crop.width / 2;
+        const cy = prev.crop.top + prev.crop.height / 2;
+        const nextCrop = fitMaxCropForAspect(
+          safe.safePxWidth,
+          safe.safePxHeight,
+          targetAspect,
+          cx,
+          cy,
+        );
+        return {
+          ...prev,
+          aspectPreset: preset,
+          aspectOrientation: nextOrientation,
+          crop: nextCrop,
+        };
+      });
+    },
+    [photo],
+  );
+
+  const handleCropFlipOrientation = useCallback(() => {
+    if (!photo) return;
+    setCropDraft((prev) => {
+      if (!prev || prev.aspectPreset === '1:1' || prev.aspectPreset === 'free') {
+        return prev;
+      }
+      const nextOrientation: AspectOrientation =
+        prev.aspectOrientation === 'landscape' ? 'portrait' : 'landscape';
+      const safe = computeSafeFrameMetrics(
+        photo.width,
+        photo.height,
+        prev.rotate90,
+        prev.straightenDeg,
+      );
+      const safeAspect = safe.safePxWidth / safe.safePxHeight;
+      const targetAspect = getTargetAspectRatio(
+        prev.aspectPreset,
+        nextOrientation,
+        safeAspect,
+      );
+      if (targetAspect === null) return prev;
+      const cx = prev.crop.left + prev.crop.width / 2;
+      const cy = prev.crop.top + prev.crop.height / 2;
+      const nextCrop = fitMaxCropForAspect(
+        safe.safePxWidth,
+        safe.safePxHeight,
+        targetAspect,
+        cx,
+        cy,
+      );
+      return {
+        ...prev,
+        aspectOrientation: nextOrientation,
+        crop: nextCrop,
+      };
+    });
+  }, [photo]);
+
+  const handleCropRotate90 = useCallback(
+    (direction: 1 | -1) => {
+      if (!photo) return;
+      setCropDraft((prev) => {
+        if (!prev) return prev;
+        const nextRot = (((prev.rotate90 + direction) % 4) + 4) % 4 as
+          | 0
+          | 1
+          | 2
+          | 3;
+        const mappedCrop = rotateCropRect90(prev.crop, direction);
+        const nextOrientation: AspectOrientation =
+          prev.aspectOrientation === 'landscape' ? 'portrait' : 'landscape';
+        return {
+          ...prev,
+          rotate90: nextRot,
+          crop: mappedCrop,
+          aspectOrientation: nextOrientation,
+        };
+      });
+    },
+    [photo],
+  );
+
+  const handleCropStraightenChange = useCallback((deg: number) => {
+    const snapped = Math.abs(deg) < 0.2 ? 0 : Math.round(deg * 2) / 2;
+    setCropDraft((prev) => (prev ? { ...prev, straightenDeg: snapped } : prev));
+  }, []);
+
+  const handleCropRectChange = useCallback((nextCrop: NormalizedCropRect) => {
+    setCropDraft((prev) => (prev ? { ...prev, crop: nextCrop } : prev));
+  }, []);
+
+  const cropLockedAspect = useMemo(() => {
+    if (!photo || !cropDraft) return null;
+    const safe = computeSafeFrameMetrics(
+      photo.width,
+      photo.height,
+      cropDraft.rotate90,
+      cropDraft.straightenDeg,
+    );
+    return getTargetAspectRatio(
+      cropDraft.aspectPreset,
+      cropDraft.aspectOrientation,
+      safe.safePxWidth / safe.safePxHeight,
+    );
+  }, [photo, cropDraft]);
+
+  const cropDraftRecipe = useMemo<EditRecipe>(() => {
+    if (!cropDraft) return recipe;
+    return {
+      ...recipe,
+      rotate90: cropDraft.rotate90,
+      straightenDeg: cropDraft.straightenDeg,
+      crop: cropDraft.crop,
+    };
+  }, [cropDraft, recipe]);
+
+  /* ---------------- Filter / Adjust / Frame Handlers ---------------- */
+
+  const handleSelectFilter = useCallback(
+    (filterId: string) => {
+      const def = getFilterDefinition(filterId);
+      commitChange((prev) => {
+        if (def.id === 'original') {
+          return {
+            ...prev,
+            filterId: 'original',
+            filterVersion: def.version,
+            filterIntensity: 0,
+          };
+        }
+        // Keep user's custom intensity if tapping already-active filter; otherwise apply exact thumbnail defaultIntensity
+        const nextIntensity =
+          prev.filterId === def.id ? prev.filterIntensity : def.defaultIntensity;
+        return {
+          ...prev,
+          filterId: def.id,
+          filterVersion: def.version,
+          filterIntensity: nextIntensity,
+        };
+      });
+    },
+    [commitChange],
+  );
+
+  const handleFilterIntensityChange = useCallback(
+    (intensity: number) => {
+      handleSliderTransientOrCommit((prev) => ({
+        ...prev,
+        filterIntensity: Math.round(intensity),
+      }));
+    },
+    [handleSliderTransientOrCommit],
+  );
+
+  const handleAdjustmentChange = useCallback(
+    (key: 'brightness' | 'temperature' | 'vibrance', value: number) => {
+      handleSliderTransientOrCommit((prev) => ({
+        ...prev,
+        adjustments: {
+          ...prev.adjustments,
+          [key]: Math.round(value),
+        },
+      }));
+    },
+    [handleSliderTransientOrCommit],
+  );
+
+  const handleResetAdjustment = useCallback(
+    (key: 'brightness' | 'temperature' | 'vibrance') => {
+      commitChange((prev) => ({
+        ...prev,
+        adjustments: {
+          ...prev.adjustments,
+          [key]: 0,
+        },
+      }));
+    },
+    [commitChange],
+  );
+
+  const handleSelectFrame = useCallback(
+    (type: FrameType) => {
+      commitChange((prev) => ({
+        ...prev,
+        frame: {
+          ...prev.frame,
+          type,
+        },
+      }));
+    },
+    [commitChange],
+  );
+
+  const handleFrameWidthChange = useCallback(
+    (widthPct: number) => {
+      handleSliderTransientOrCommit((prev) => ({
+        ...prev,
+        frame: {
+          ...prev.frame,
+          widthPct: Math.round(widthPct),
+        },
+      }));
+    },
+    [handleSliderTransientOrCommit],
+  );
+
+  /* ---------------- Output Dimensions & Export ---------------- */
 
   const plannedDimensions = useMemo(() => {
     if (!photo) return null;
@@ -280,29 +1103,54 @@ export function App() {
     });
   }, [photo, exportFormat, nextFilename]);
 
+  const warningNotices = useMemo(
+    () => conversionNotices.filter((n) => n.level === 'warning'),
+    [conversionNotices],
+  );
+  const infoNotices = useMemo(
+    () => conversionNotices.filter((n) => n.level === 'info'),
+    [conversionNotices],
+  );
+
+  const isExportRunStillValid = useCallback(
+    (runId: number, photoId: string, revision: number): boolean => {
+      return (
+        runId === exportRunIdRef.current &&
+        currentPhotoRef.current?.id === photoId &&
+        recipeRevisionRef.current === revision
+      );
+    },
+    [],
+  );
+
   const runExport = useCallback(
     async (opts?: {
       maxLongEdge?: number;
       preferredMethod?: 'auto' | 'download' | 'web-share';
+      formatOverride?: ExportMimeType;
     }) => {
-      if (!photo || isExporting) return;
+      if (!photo || isExportingRef.current) return;
+
+      const formatToUse = opts?.formatOverride ?? exportFormat;
+      if (opts?.formatOverride && opts.formatOverride !== exportFormat) {
+        setExportFormat(opts.formatOverride);
+      }
+
+      const runId = ++exportRunIdRef.current;
+      const taskPhotoId = photo.id;
+      const taskRevision = recipeRevisionRef.current;
 
       const abortController = new AbortController();
       exportAbortRef.current = abortController;
-      setIsExporting(true);
+      setExportPhase('encoding');
       setExportFailure(null);
       setExportStageText('正在按原始像素重新编码副本…');
 
-      const recipeSnapshot: EditRecipe = {
-        ...recipe,
-        crop: { ...recipe.crop },
-        adjustments: { ...recipe.adjustments },
-        frame: { ...recipe.frame },
-      };
+      const recipeSnapshot = cloneRecipe(recipe);
 
       const filename = nameTrackerRef.current.allocate(
         photo.fileName,
-        exportFormat,
+        formatToUse,
       );
       setNamePreviewTick((t) => t + 1);
 
@@ -312,7 +1160,7 @@ export function App() {
           photo,
           recipeSnapshot,
           {
-            format: exportFormat,
+            format: formatToUse,
             quality: DEFAULT_JPEG_QUALITY,
             jpegBackground: DEFAULT_JPEG_BACKGROUND,
             maxLongEdge: opts?.maxLongEdge,
@@ -321,77 +1169,201 @@ export function App() {
           abortController.signal,
         );
       } catch (err) {
-        setIsExporting(false);
+        if (!isExportRunStillValid(runId, taskPhotoId, taskRevision)) {
+          return;
+        }
+        setExportPhase('idle');
         setExportStageText('');
         if (err instanceof ExportRenderError && err.code === 'ABORTED') {
           return;
         }
-        const suggestedEdge =
-          (err instanceof ExportRenderError && err.suggestedMaxLongEdge) ||
-          suggestFallbackLongEdge(photo.width, photo.height);
-        const fallbackPlan = computeOutputDimensions(
+
+        const currentPlan = computeOutputDimensions(
           photo.width,
           photo.height,
           recipeSnapshot,
-          suggestedEdge,
         );
+        const isFormatMismatch =
+          err instanceof ExportRenderError && err.code === 'FORMAT_MISMATCH';
+
+        // PM-008: Only offer downscale when fallback dimensions are strictly smaller than current dimensions
+        let suggestedMaxLongEdge: number | undefined;
+        let suggestedWidth: number | undefined;
+        let suggestedHeight: number | undefined;
+        if (!isFormatMismatch) {
+          const candidateEdge =
+            (err instanceof ExportRenderError && err.suggestedMaxLongEdge) ||
+            suggestFallbackLongEdge(currentPlan.width, currentPlan.height);
+          if (candidateEdge !== undefined) {
+            const fallbackPlan = computeOutputDimensions(
+              photo.width,
+              photo.height,
+              recipeSnapshot,
+              candidateEdge,
+            );
+            if (
+              fallbackPlan.downscaled &&
+              (fallbackPlan.width < currentPlan.width ||
+                fallbackPlan.height < currentPlan.height)
+            ) {
+              suggestedMaxLongEdge = candidateEdge;
+              suggestedWidth = fallbackPlan.width;
+              suggestedHeight = fallbackPlan.height;
+            }
+          }
+        }
+
         setExportOutcome(null);
         setExportFailure({
           message:
             err instanceof Error
               ? err.message
-              : '生成副本时发生错误，当前照片未受影响。',
+              : '生成副本时发生错误，当前照片与编辑状态未受影响。',
           code: err instanceof ExportRenderError ? err.code : 'ENCODE_FAILED',
-          suggestedMaxLongEdge: suggestedEdge,
-          suggestedWidth: fallbackPlan.width,
-          suggestedHeight: fallbackPlan.height,
+          suggestedMaxLongEdge,
+          suggestedWidth,
+          suggestedHeight,
+          actualFormat:
+            err instanceof ExportRenderError ? err.actualFormat : undefined,
         });
         setView('result');
         return;
       }
 
-      if (abortController.signal.aborted) {
-        setIsExporting(false);
-        setExportStageText('');
+      if (
+        abortController.signal.aborted ||
+        !isExportRunStillValid(runId, taskPhotoId, taskRevision)
+      ) {
         return;
       }
 
-      setExportStageText('副本已生成，正在交给系统保存…');
+      // PM-004: Transition to OS delivery phase (not cancellable from inside web app)
+      setExportPhase('delivering');
+      setExportStageText('副本已生成，请在系统窗口中完成或取消保存…');
       const outcome = await deliverExportArtifact(
         artifact,
         opts?.preferredMethod ?? 'auto',
+        { sourceFileName: photo.fileName },
       );
-      setIsExporting(false);
+
+      // PM-004: Re-verify task ownership after OS delivery resolves
+      if (!isExportRunStillValid(runId, taskPhotoId, taskRevision)) {
+        return;
+      }
+
+      setExportPhase('idle');
       setExportStageText('');
       setExportOutcome(outcome);
+
+      const deliveredOk =
+        outcome.status === 'confirmed-saved' ||
+        outcome.status === 'handed-to-system' ||
+        outcome.status === 'handed-to-download';
+
+      if (deliveredOk) {
+        setLastSavedRevision(taskRevision);
+        // PM-005: If user chose "另存后更换" with a dropped file, load it immediately after save succeeds
+        if (afterSaveReplace?.type === 'drop') {
+          const nextFile = afterSaveReplace.file;
+          setAfterSaveReplace(null);
+          void handleFileLoad(nextFile, 'drop');
+          return;
+        }
+      }
+
       setView('result');
     },
-    [photo, recipe, exportFormat, isExporting],
+    [
+      photo,
+      recipe,
+      exportFormat,
+      afterSaveReplace,
+      isExportRunStillValid,
+      handleFileLoad,
+    ],
   );
 
+  // PM-004: In-app cancel only applies to encoding phase; OS delivery phase shows no false cancel button
   const handleCancelExport = useCallback(() => {
+    if (exportPhase !== 'encoding') return;
+    exportRunIdRef.current += 1;
     exportAbortRef.current?.abort();
     exportAbortRef.current = null;
-    setIsExporting(false);
+    setExportPhase('idle');
     setExportStageText('');
-  }, []);
+  }, [exportPhase]);
 
   const handleRedeliverArtifact = useCallback(
     async (preferredMethod: 'auto' | 'download' | 'web-share') => {
       const artifact = exportOutcome?.artifact;
-      if (!artifact || isExporting) return;
-      setIsExporting(true);
-      setExportStageText('正在交给系统保存…');
-      const outcome = await deliverExportArtifact(artifact, preferredMethod);
-      setIsExporting(false);
+      if (!artifact || !photo || isExportingRef.current) return;
+
+      const runId = ++exportRunIdRef.current;
+      const taskPhotoId = photo.id;
+      const taskRevision = recipeRevisionRef.current;
+
+      setExportPhase('delivering');
+      setExportStageText('正在交给系统保存，请在系统窗口中确认…');
+      const outcome = await deliverExportArtifact(artifact, preferredMethod, {
+        sourceFileName: photo.fileName,
+      });
+
+      if (!isExportRunStillValid(runId, taskPhotoId, taskRevision)) {
+        return;
+      }
+
+      setExportPhase('idle');
       setExportStageText('');
       setExportOutcome(outcome);
+
+      const deliveredOk =
+        outcome.status === 'confirmed-saved' ||
+        outcome.status === 'handed-to-system' ||
+        outcome.status === 'handed-to-download';
+
+      if (deliveredOk) {
+        setLastSavedRevision(taskRevision);
+        if (afterSaveReplace?.type === 'drop') {
+          const nextFile = afterSaveReplace.file;
+          setAfterSaveReplace(null);
+          void handleFileLoad(nextFile, 'drop');
+        }
+      }
     },
-    [exportOutcome, isExporting],
+    [
+      exportOutcome,
+      photo,
+      afterSaveReplace,
+      isExportRunStillValid,
+      handleFileLoad,
+    ],
   );
+
+  const handleContinueAfterSaveReplace = useCallback(() => {
+    const action = afterSaveReplace;
+    setAfterSaveReplace(null);
+    if (!action) return;
+    if (action.type === 'pick-photo') {
+      triggerPhotoPickerNow();
+    } else if (action.type === 'pick-file') {
+      triggerFilePickerNow();
+    } else {
+      void handleFileLoad(action.file, 'drop');
+    }
+  }, [
+    afterSaveReplace,
+    triggerPhotoPickerNow,
+    triggerFilePickerNow,
+    handleFileLoad,
+  ]);
 
   const themeToggleLabel =
     theme === 'dark' ? '切换浅色外观' : '切换深色外观';
+
+  const activeStageRecipe = isComparing ? ORIGINAL_RECIPE : recipe;
+  const activeFilterName = getFilterDefinition(recipe.filterId).name;
+
+  void bumpRevision;
 
   return (
     <div
@@ -429,11 +1401,15 @@ export function App() {
               <button
                 type="button"
                 className="pm-back-btn"
-                onClick={() => setView(photo ? 'viewer' : 'landing')}
+                disabled={isExporting}
+                onClick={() => {
+                  setAfterSaveReplace(null);
+                  setView(photo ? 'viewer' : 'landing');
+                }}
                 data-testid="btn-back-to-viewer"
               >
                 <BackIcon />
-                <span>{view === 'preview' ? '返回' : '返回照片'}</span>
+                <span>{view === 'preview' ? '返回编辑' : '返回照片'}</span>
               </button>
               <h1 className="pm-header-title">
                 {view === 'preview' ? '成片预览' : '保存结果'}
@@ -472,11 +1448,8 @@ export function App() {
                   <button
                     type="button"
                     className="pm-cta-pill"
-                    onClick={() => {
-                      setExportOutcome(null);
-                      setExportFailure(null);
-                      setView('preview');
-                    }}
+                    disabled={isExporting}
+                    onClick={handleOpenPreview}
                     data-testid="btn-open-preview"
                   >
                     预览
@@ -487,7 +1460,7 @@ export function App() {
           )}
         </header>
 
-        {/* Non-destructive error banner: keeps current photo intact on bad file input */}
+        {/* Non-destructive error banner: keeps current photo & edits intact on bad file input */}
         {loadError && (
           <div
             className="pm-banner pm-banner--error"
@@ -502,7 +1475,7 @@ export function App() {
                 <button
                   type="button"
                   className="pm-banner-btn"
-                  onClick={openPhotoPicker}
+                  onClick={triggerPhotoPickerNow}
                 >
                   换一张照片
                 </button>
@@ -535,7 +1508,7 @@ export function App() {
                 <button
                   type="button"
                   className="pm-cta-pill pm-cta-pill--lg"
-                  onClick={openPhotoPicker}
+                  onClick={triggerPhotoPickerNow}
                   data-testid="btn-select-photo"
                 >
                   选择照片
@@ -543,7 +1516,7 @@ export function App() {
                 <button
                   type="button"
                   className="pm-btn-ghost"
-                  onClick={openFilePicker}
+                  onClick={triggerFilePickerNow}
                   data-testid="btn-select-file"
                 >
                   <FolderIcon width={17} height={17} />
@@ -557,146 +1530,263 @@ export function App() {
           </main>
         )}
 
-        {/* 2. M1 Photo Viewer */}
-        {view === 'viewer' && photo && (
-          <main className="pm-editor-main" data-testid="view-viewer">
-            <div className="pm-stage">
-              <PhotoCanvas
-                photo={photo}
-                recipe={recipe}
-                showCheckerboard={photo.hasAlpha}
-              />
-            </div>
-
-            <div className="pm-meta-strip" data-testid="photo-meta-strip">
-              <span className="pm-meta-pill">
-                {formatDisplayName(photo.detectedFormat)}
-              </span>
-              <span className="pm-meta-pill" data-testid="photo-dimensions">
-                {photo.width} × {photo.height}
-              </span>
-              {photo.exifOrientation !== 1 && (
-                <span className="pm-meta-pill pm-meta-pill--accent">
-                  方向已归一 (EXIF {photo.exifOrientation})
-                </span>
-              )}
-              {photo.decodeRoute === 'libheif-wasm' && (
-                <span className="pm-meta-pill pm-meta-pill--accent">
-                  HEIC 本地解码
-                </span>
-              )}
-              {photo.hasAlpha && (
-                <span className="pm-meta-pill">含透明背景</span>
-              )}
-              {(photo.colorProfile === 'display-p3' ||
-                photo.colorProfile === 'rec2020' ||
-                photo.colorProfile === 'adobe-rgb') && (
-                <span className="pm-meta-pill">{photo.colorProfileLabel}</span>
-              )}
-            </div>
-
-            {showInfoPanel && (
-              <section
-                className="pm-info-panel"
-                aria-label="照片解码信息"
-                data-testid="photo-info-panel"
-              >
-                <dl className="pm-info-grid">
-                  <div className="pm-info-item">
-                    <dt>文件名</dt>
-                    <dd>{photo.fileName}</dd>
+        {/* 2. M2 Single-Photo Editor */}
+        {view === 'viewer' && photo && plannedDimensions && (
+          <main className="pm-editor-layout" data-testid="view-viewer">
+            {/* Left / Top column: Photo stage + Compare / History bar */}
+            <div className="pm-editor-canvas-col">
+              <div className="pm-stage">
+                {activeTool === 'crop' && cropDraft ? (
+                  <CropWorkspace
+                    photo={photo}
+                    draftRecipe={cropDraftRecipe}
+                    crop={cropDraft.crop}
+                    lockedAspect={cropLockedAspect}
+                    interactiveMode={isSliderDragging}
+                    onCropChange={handleCropRectChange}
+                  />
+                ) : (
+                  <div className="pm-canvas-wrap">
+                    <PhotoCanvas
+                      photo={photo}
+                      recipe={activeStageRecipe}
+                      interactiveMode={isSliderDragging}
+                      showCheckerboard={photo.hasAlpha}
+                    />
+                    {isComparing && (
+                      <span
+                        className="pm-compare-pill"
+                        data-testid="compare-indicator"
+                      >
+                        原图
+                      </span>
+                    )}
                   </div>
-                  <div className="pm-info-item">
-                    <dt>导入入口</dt>
-                    <dd>{entrySourceLabel(photo.entrySource)}</dd>
-                  </div>
-                  <div className="pm-info-item">
-                    <dt>实测格式 / 声明 MIME</dt>
-                    <dd>
-                      {formatDisplayName(photo.detectedFormat)} /{' '}
-                      {photo.declaredMime}
-                    </dd>
-                  </div>
-                  <div className="pm-info-item">
-                    <dt>解码路径与耗时</dt>
-                    <dd>
-                      {decodeRouteLabel(photo.decodeRoute)} · {photo.decodeMs} ms
-                    </dd>
-                  </div>
-                  <div className="pm-info-item">
-                    <dt>正向像素尺寸</dt>
-                    <dd>
-                      {photo.width} × {photo.height} px
-                      {photo.rawWidth !== photo.width ||
-                      photo.rawHeight !== photo.height
-                        ? `（编码 ${photo.rawWidth} × ${photo.rawHeight}）`
-                        : ''}
-                    </dd>
-                  </div>
-                  <div className="pm-info-item">
-                    <dt>方向与文件大小</dt>
-                    <dd>
-                      EXIF {photo.exifOrientation} ·{' '}
-                      {formatBytes(photo.fileSize)}
-                    </dd>
-                  </div>
-                  <div className="pm-info-item">
-                    <dt>色彩配置</dt>
-                    <dd>{photo.colorProfileLabel}</dd>
-                  </div>
-                  <div className="pm-info-item">
-                    <dt>附加标记检测</dt>
-                    <dd>
-                      {[
-                        photo.hasGpsMetadata ? '含 GPS（导出时移除）' : null,
-                        photo.isHdrSuspected ? '疑似 HDR' : null,
-                        photo.isLivePhotoSuspected ? '疑似实况照片' : null,
-                        photo.hasAlpha ? '含透明通道' : null,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ') || '普通静态图像'}
-                    </dd>
-                  </div>
-                </dl>
-              </section>
-            )}
-
-            <nav className="pm-bottom-dock" aria-label="照片操作">
-              <div className="pm-dock-pill">
-                <button
-                  type="button"
-                  className="pm-dock-item"
-                  onClick={openPhotoPicker}
-                  data-testid="btn-change-photo"
-                >
-                  <PhotoIcon />
-                  <span>换一张</span>
-                </button>
-                <button
-                  type="button"
-                  className="pm-dock-item"
-                  onClick={openFilePicker}
-                  data-testid="btn-change-file"
-                >
-                  <FolderIcon />
-                  <span>选文件</span>
-                </button>
-                <button
-                  type="button"
-                  className={`pm-dock-item${showInfoPanel ? ' pm-dock-item--active' : ''}`}
-                  aria-pressed={showInfoPanel}
-                  onClick={() => setShowInfoPanel((prev) => !prev)}
-                  data-testid="btn-toggle-info"
-                >
-                  <InfoIcon />
-                  <span>照片信息</span>
-                </button>
+                )}
               </div>
-            </nav>
+
+              {/* Action bar: Compare on left, subtle dimensions center, Undo / Redo / More on right */}
+              <div className="pm-action-bar">
+                <button
+                  type="button"
+                  className={`pm-compare-btn${isComparing ? ' pm-compare-btn--active' : ''}`}
+                  aria-pressed={isComparing}
+                  disabled={activeTool === 'crop'}
+                  onClick={() => setIsComparing((prev) => !prev)}
+                  data-testid="btn-compare-original"
+                >
+                  <CompareIcon width={18} height={18} />
+                  <span>{isComparing ? '返回' : '原图'}</span>
+                </button>
+
+                <span
+                  className="pm-dim-caption"
+                  data-testid="photo-dimensions"
+                >
+                  {plannedDimensions.width} × {plannedDimensions.height}
+                </span>
+
+                <div className="pm-history-group">
+                  <button
+                    type="button"
+                    className="pm-action-icon-btn"
+                    disabled={!canUndo || activeTool === 'crop'}
+                    onClick={handleUndo}
+                    aria-label="撤销"
+                    title="撤销 (Ctrl+Z)"
+                    data-testid="btn-undo"
+                  >
+                    <UndoIcon />
+                  </button>
+                  <button
+                    type="button"
+                    className="pm-action-icon-btn"
+                    disabled={!canRedo || activeTool === 'crop'}
+                    onClick={handleRedo}
+                    aria-label="重做"
+                    title="重做 (Ctrl+Shift+Z)"
+                    data-testid="btn-redo"
+                  >
+                    <RedoIcon />
+                  </button>
+
+                  <div className="pm-more-wrap" ref={moreMenuRef}>
+                    <button
+                      type="button"
+                      className={`pm-action-icon-btn${showMoreMenu ? ' pm-action-icon-btn--active' : ''}`}
+                      aria-label="更多操作"
+                      aria-expanded={showMoreMenu}
+                      aria-haspopup="menu"
+                      onClick={() => setShowMoreMenu((prev) => !prev)}
+                      data-testid="btn-more-menu"
+                    >
+                      <MoreIcon />
+                    </button>
+
+                    {showMoreMenu && (
+                      <div
+                        className="pm-more-menu"
+                        role="menu"
+                        aria-label="照片更多操作"
+                        data-testid="more-menu-popover"
+                      >
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="pm-more-item"
+                          disabled={!hasEdits}
+                          onClick={handleResetPhoto}
+                          data-testid="btn-reset-photo"
+                        >
+                          <ResetIcon />
+                          <span>重置本张</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="pm-more-item"
+                          onClick={() => {
+                            setShowMoreMenu(false);
+                            setShowInfoPanel((prev) => !prev);
+                          }}
+                          data-testid="btn-toggle-info"
+                        >
+                          <InfoIcon width={18} height={18} />
+                          <span>
+                            {showInfoPanel ? '隐藏照片信息' : '照片信息'}
+                          </span>
+                        </button>
+                        <div className="pm-more-divider" role="separator" />
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="pm-more-item"
+                          onClick={openPhotoPicker}
+                          data-testid="btn-change-photo"
+                        >
+                          <PhotoIcon width={18} height={18} />
+                          <span>换一张照片</span>
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          className="pm-more-item"
+                          onClick={openFilePicker}
+                          data-testid="btn-change-file"
+                        >
+                          <FolderIcon width={18} height={18} />
+                          <span>从文件选取（原始 HEIC）</span>
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Right / Bottom column: Active tool panel + fixed 4-tool pill dock */}
+            <div className="pm-editor-controls-col">
+              {activeTool === 'filter' && (
+                <FilterPanel
+                  photo={photo}
+                  recipe={recipe}
+                  onSelectFilter={handleSelectFilter}
+                  onIntensityDragStart={handleSliderDragStart}
+                  onIntensityChange={handleFilterIntensityChange}
+                  onIntensityDragEnd={handleSliderDragEnd}
+                />
+              )}
+
+              {activeTool === 'crop' && cropDraft && (
+                <CropPanel
+                  aspectPreset={cropDraft.aspectPreset}
+                  aspectOrientation={cropDraft.aspectOrientation}
+                  straightenDeg={cropDraft.straightenDeg}
+                  hasDraftChanges={draftHasChanges}
+                  onSelectPreset={handleCropSelectPreset}
+                  onFlipOrientation={handleCropFlipOrientation}
+                  onRotate90={handleCropRotate90}
+                  onStraightenDragStart={() => setIsSliderDragging(true)}
+                  onStraightenChange={handleCropStraightenChange}
+                  onStraightenDragEnd={() => setIsSliderDragging(false)}
+                  onResetStraighten={() => handleCropStraightenChange(0)}
+                  onCancel={cancelCropDraft}
+                  onApply={applyCropDraft}
+                />
+              )}
+
+              {activeTool === 'adjust' && (
+                <AdjustPanel
+                  recipe={recipe}
+                  onDragStart={handleSliderDragStart}
+                  onChangeAdjustment={handleAdjustmentChange}
+                  onDragEnd={handleSliderDragEnd}
+                  onResetAdjustment={handleResetAdjustment}
+                />
+              )}
+
+              {activeTool === 'frame' && (
+                <FramePanel
+                  photo={photo}
+                  recipe={recipe}
+                  outputWidth={plannedDimensions.width}
+                  outputHeight={plannedDimensions.height}
+                  onSelectFrame={handleSelectFrame}
+                  onWidthDragStart={handleSliderDragStart}
+                  onWidthChange={handleFrameWidthChange}
+                  onWidthDragEnd={handleSliderDragEnd}
+                />
+              )}
+
+              <nav className="pm-bottom-dock" aria-label="编辑工具">
+                <div className="pm-dock-pill pm-dock-pill--4">
+                  <button
+                    type="button"
+                    className={`pm-dock-item${activeTool === 'crop' ? ' pm-dock-item--active' : ''}`}
+                    aria-pressed={activeTool === 'crop'}
+                    onClick={() => handleSelectTool('crop')}
+                    data-testid="tool-crop"
+                  >
+                    <CropToolIcon />
+                    <span>构图</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`pm-dock-item${activeTool === 'filter' ? ' pm-dock-item--active' : ''}`}
+                    aria-pressed={activeTool === 'filter'}
+                    onClick={() => handleSelectTool('filter')}
+                    data-testid="tool-filter"
+                  >
+                    <FilterToolIcon />
+                    <span>滤镜</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`pm-dock-item${activeTool === 'adjust' ? ' pm-dock-item--active' : ''}`}
+                    aria-pressed={activeTool === 'adjust'}
+                    onClick={() => handleSelectTool('adjust')}
+                    data-testid="tool-adjust"
+                  >
+                    <AdjustToolIcon />
+                    <span>微调</span>
+                  </button>
+                  <button
+                    type="button"
+                    className={`pm-dock-item${activeTool === 'frame' ? ' pm-dock-item--active' : ''}`}
+                    aria-pressed={activeTool === 'frame'}
+                    onClick={() => handleSelectTool('frame')}
+                    data-testid="tool-frame"
+                  >
+                    <FrameToolIcon />
+                    <span>边框</span>
+                  </button>
+                </div>
+              </nav>
+            </div>
           </main>
         )}
 
-        {/* 3. Export Preview Screen */}
+        {/* 3. Export Preview Screen (Simplified: key risks visible, routine details folded, primary save CTA above fold) */}
         {view === 'preview' && photo && plannedDimensions && (
           <main className="pm-export-layout" data-testid="view-preview">
             <div className="pm-export-preview-stage">
@@ -717,6 +1807,17 @@ export function App() {
             </div>
 
             <section className="pm-export-card" aria-label="导出规格与转换说明">
+              {afterSaveReplace && (
+                <div
+                  className="pm-notice pm-notice--accent"
+                  data-testid="save-then-replace-banner"
+                >
+                  {afterSaveReplace.type === 'drop'
+                    ? `另存当前副本后，将自动打开「${afterSaveReplace.file.name}」。`
+                    : '另存当前副本后，可继续选择新照片。'}
+                </div>
+              )}
+
               <div className="pm-spec-row">
                 <span className="pm-spec-label">成片尺寸</span>
                 <span
@@ -727,29 +1828,38 @@ export function App() {
                 </span>
               </div>
               <div className="pm-spec-row">
-                <span className="pm-spec-label">输出格式</span>
+                <span className="pm-spec-label">效果与格式</span>
                 <span className="pm-spec-value" data-testid="export-format-label">
-                  {exportFormat === 'image/png'
-                    ? 'PNG（无损保留透明）'
-                    : `JPEG（质量 ${Math.round(DEFAULT_JPEG_QUALITY * 100)}%）`}
+                  {[
+                    recipe.filterId === 'original'
+                      ? '原色'
+                      : `${activeFilterName} ${recipe.filterIntensity}%`,
+                    recipe.frame.type === 'none'
+                      ? '无框'
+                      : recipe.frame.type === 'white'
+                        ? `白边 ${recipe.frame.widthPct}%`
+                        : recipe.frame.type === 'black'
+                          ? `黑边 ${recipe.frame.widthPct}%`
+                          : `拍立得 ${recipe.frame.widthPct}%`,
+                    exportFormat === 'image/png'
+                      ? 'PNG 透明'
+                      : `JPEG ${Math.round(DEFAULT_JPEG_QUALITY * 100)}%`,
+                  ].join(' · ')}
                 </span>
               </div>
               <div className="pm-spec-row">
                 <span className="pm-spec-label">副本文件名</span>
                 <span
-                  className="pm-spec-value"
+                  className="pm-spec-value pm-spec-filename"
                   data-testid="export-planned-filename"
                 >
-                  {nextFilename}
+                  {renderReadableFilename(nextFilename)}
                 </span>
               </div>
 
               {photo.hasAlpha && (
                 <div>
-                  <div
-                    className="pm-spec-label"
-                    style={{ fontSize: 12, marginBottom: 8 }}
-                  >
+                  <div className="pm-alpha-switch-label">
                     检测到透明背景，请选择输出方式
                   </div>
                   <div
@@ -781,11 +1891,12 @@ export function App() {
                 </div>
               )}
 
+              {/* Important conversion risks (P3/HDR/Live/alpha fill) stay prominently visible */}
               <div className="pm-notices" data-testid="conversion-notices">
-                {conversionNotices.map((notice) => (
+                {warningNotices.map((notice) => (
                   <div
                     key={notice.id}
-                    className={`pm-notice${notice.level === 'warning' ? ' pm-notice--warning' : ''}`}
+                    className="pm-notice pm-notice--warning"
                   >
                     <div className="pm-notice-title">{notice.title}</div>
                     <div>{notice.detail}</div>
@@ -793,6 +1904,7 @@ export function App() {
                 ))}
               </div>
 
+              {/* Primary Save Action positioned prominently above fold on short phones */}
               <div className="pm-export-actions">
                 <button
                   type="button"
@@ -817,6 +1929,26 @@ export function App() {
                   </button>
                 )}
               </div>
+
+              {/* Routine technical & privacy details collapsed by default */}
+              {infoNotices.length > 0 && (
+                <details
+                  className="pm-tech-details"
+                  data-testid="export-tech-details"
+                >
+                  <summary className="pm-tech-summary">
+                    格式、色彩与隐私说明（{infoNotices.length} 项）
+                  </summary>
+                  <div className="pm-notices pm-notices--folded">
+                    {infoNotices.map((notice) => (
+                      <div key={notice.id} className="pm-notice">
+                        <div className="pm-notice-title">{notice.title}</div>
+                        <div>{notice.detail}</div>
+                      </div>
+                    ))}
+                  </div>
+                </details>
+              )}
             </section>
           </main>
         )}
@@ -832,8 +1964,20 @@ export function App() {
                       <AlertIcon />
                     </div>
                     <div>
-                      <h2 className="pm-result-title">生成副本失败</h2>
-                      <p className="pm-result-desc">{exportFailure.message}</p>
+                      <h2
+                        className="pm-result-title"
+                        data-testid="result-failure-title"
+                      >
+                        {exportFailure.code === 'FORMAT_MISMATCH'
+                          ? '输出格式校验未通过'
+                          : '生成副本失败'}
+                      </h2>
+                      <p
+                        className="pm-result-desc"
+                        data-testid="result-failure-detail"
+                      >
+                        {exportFailure.message}
+                      </p>
                     </div>
                   </div>
 
@@ -853,7 +1997,7 @@ export function App() {
                   </div>
 
                   <p className="pm-result-desc">
-                    原照片与当前编辑状态已完整保留，未进行静默缩图。你可以尝试原尺寸重试，或主动选择降低尺寸后再导出：
+                    原照片与当前编辑状态已完整保留，未进行静默缩图或强行改写扩展名。
                   </p>
 
                   <div className="pm-export-actions">
@@ -865,19 +2009,36 @@ export function App() {
                     >
                       原尺寸重试
                     </button>
-                    <button
-                      type="button"
-                      className="pm-btn-secondary"
-                      onClick={() =>
-                        void runExport({
-                          maxLongEdge: exportFailure.suggestedMaxLongEdge,
-                        })
-                      }
-                      data-testid="btn-retry-downscale"
-                    >
-                      降尺寸导出（{exportFailure.suggestedWidth} ×{' '}
-                      {exportFailure.suggestedHeight}）
-                    </button>
+                    {exportFailure.code === 'FORMAT_MISMATCH' &&
+                      exportFailure.actualFormat === 'png' && (
+                        <button
+                          type="button"
+                          className="pm-btn-secondary"
+                          onClick={() =>
+                            void runExport({ formatOverride: 'image/png' })
+                          }
+                          data-testid="btn-switch-format-png"
+                        >
+                          改按 PNG 导出
+                        </button>
+                      )}
+                    {exportFailure.suggestedMaxLongEdge !== undefined &&
+                      exportFailure.suggestedWidth !== undefined &&
+                      exportFailure.suggestedHeight !== undefined && (
+                        <button
+                          type="button"
+                          className="pm-btn-secondary"
+                          onClick={() =>
+                            void runExport({
+                              maxLongEdge: exportFailure.suggestedMaxLongEdge,
+                            })
+                          }
+                          data-testid="btn-retry-downscale"
+                        >
+                          降尺寸导出（{exportFailure.suggestedWidth} ×{' '}
+                          {exportFailure.suggestedHeight}）
+                        </button>
+                      )}
                     <button
                       type="button"
                       className="pm-btn-ghost"
@@ -897,13 +2058,15 @@ export function App() {
                         exportOutcome.status === 'handed-to-system' ||
                         exportOutcome.status === 'handed-to-download'
                           ? 'pm-result-icon--ok'
-                          : exportOutcome.status === 'cancelled'
+                          : exportOutcome.status === 'cancelled' ||
+                              exportOutcome.status === 'blocked-same-name'
                             ? 'pm-result-icon--warn'
                             : 'pm-result-icon--error'
                       }`}
                     >
                       {exportOutcome.status === 'failed' ||
-                      exportOutcome.status === 'cancelled' ? (
+                      exportOutcome.status === 'cancelled' ||
+                      exportOutcome.status === 'blocked-same-name' ? (
                         <AlertIcon />
                       ) : (
                         <CheckCircleIcon />
@@ -940,7 +2103,8 @@ export function App() {
                           exportOutcome.status === 'handed-to-system' ||
                           exportOutcome.status === 'handed-to-download'
                             ? 'pm-stage-badge--ok'
-                            : exportOutcome.status === 'cancelled'
+                            : exportOutcome.status === 'cancelled' ||
+                                exportOutcome.status === 'blocked-same-name'
                               ? 'pm-stage-badge--warn'
                               : 'pm-stage-badge--error'
                         }`}
@@ -952,9 +2116,11 @@ export function App() {
                             ? '已交由系统（请确认）'
                             : exportOutcome.status === 'handed-to-download'
                               ? '已交由下载（请确认）'
-                              : exportOutcome.status === 'cancelled'
-                                ? '用户已取消'
-                                : '交付失败'}
+                              : exportOutcome.status === 'blocked-same-name'
+                                ? '已阻止同名覆盖'
+                                : exportOutcome.status === 'cancelled'
+                                  ? '用户已取消'
+                                  : '交付失败'}
                       </span>
                     </div>
                   </div>
@@ -964,10 +2130,12 @@ export function App() {
                       <div className="pm-spec-row">
                         <span className="pm-spec-label">副本文件名</span>
                         <span
-                          className="pm-spec-value"
+                          className="pm-spec-value pm-spec-filename"
                           data-testid="result-filename"
                         >
-                          {exportOutcome.artifact.filename}
+                          {renderReadableFilename(
+                            exportOutcome.artifact.filename,
+                          )}
                         </span>
                       </div>
                       <div className="pm-spec-row">
@@ -998,7 +2166,8 @@ export function App() {
 
                   <div className="pm-export-actions">
                     {(exportOutcome.status === 'cancelled' ||
-                      exportOutcome.status === 'failed') &&
+                      exportOutcome.status === 'failed' ||
+                      exportOutcome.status === 'blocked-same-name') &&
                       exportOutcome.artifact && (
                         <>
                           <button
@@ -1007,7 +2176,9 @@ export function App() {
                             onClick={() => void handleRedeliverArtifact('auto')}
                             data-testid="btn-retry-deliver"
                           >
-                            重新交给系统保存
+                            {exportOutcome.status === 'blocked-same-name'
+                              ? '另选副本名称保存'
+                              : '重新交给系统保存'}
                           </button>
                           <button
                             type="button"
@@ -1023,14 +2194,30 @@ export function App() {
                       )}
 
                     {exportOutcome.status !== 'cancelled' &&
-                      exportOutcome.status !== 'failed' && (
+                      exportOutcome.status !== 'failed' &&
+                      exportOutcome.status !== 'blocked-same-name' &&
+                      afterSaveReplace && (
+                        <button
+                          type="button"
+                          className="pm-cta-pill pm-cta-pill--lg"
+                          onClick={handleContinueAfterSaveReplace}
+                          data-testid="btn-continue-replace-after-save"
+                        >
+                          继续选择新照片
+                        </button>
+                      )}
+
+                    {exportOutcome.status !== 'cancelled' &&
+                      exportOutcome.status !== 'failed' &&
+                      exportOutcome.status !== 'blocked-same-name' &&
+                      !afterSaveReplace && (
                         <button
                           type="button"
                           className="pm-cta-pill pm-cta-pill--lg"
                           onClick={() => setView('viewer')}
                           data-testid="btn-continue-viewing"
                         >
-                          继续查看当前照片
+                          继续编辑当前照片
                         </button>
                       )}
 
@@ -1057,6 +2244,181 @@ export function App() {
         )}
       </div>
 
+      {/* Photo Info Modal */}
+      {showInfoPanel && photo && (
+        <div
+          className="pm-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="照片解码信息"
+          onClick={() => setShowInfoPanel(false)}
+        >
+          <section
+            className="pm-info-modal"
+            data-testid="photo-info-panel"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="pm-modal-header">
+              <h2 className="pm-modal-title">照片信息</h2>
+              <button
+                type="button"
+                className="pm-btn-ghost"
+                onClick={() => setShowInfoPanel(false)}
+                data-testid="btn-close-info"
+              >
+                关闭
+              </button>
+            </div>
+            <dl className="pm-info-grid">
+              <div className="pm-info-item">
+                <dt>文件名</dt>
+                <dd>{photo.fileName}</dd>
+              </div>
+              <div className="pm-info-item">
+                <dt>导入入口</dt>
+                <dd>{entrySourceLabel(photo.entrySource)}</dd>
+              </div>
+              <div className="pm-info-item">
+                <dt>实测格式 / 声明 MIME</dt>
+                <dd>
+                  {formatDisplayName(photo.detectedFormat)} /{' '}
+                  {photo.declaredMime}
+                </dd>
+              </div>
+              <div className="pm-info-item">
+                <dt>解码路径与耗时</dt>
+                <dd>
+                  {decodeRouteLabel(photo.decodeRoute)} · {photo.decodeMs} ms
+                </dd>
+              </div>
+              <div className="pm-info-item">
+                <dt>正向像素尺寸</dt>
+                <dd>
+                  {photo.width} × {photo.height} px
+                  {photo.rawWidth !== photo.width ||
+                  photo.rawHeight !== photo.height
+                    ? `（编码 ${photo.rawWidth} × ${photo.rawHeight}）`
+                    : ''}
+                </dd>
+              </div>
+              <div className="pm-info-item">
+                <dt>方向与文件大小</dt>
+                <dd>
+                  EXIF {photo.exifOrientation} · {formatBytes(photo.fileSize)}
+                </dd>
+              </div>
+              <div className="pm-info-item">
+                <dt>色彩配置</dt>
+                <dd>{photo.colorProfileLabel}</dd>
+              </div>
+              <div className="pm-info-item">
+                <dt>附加标记检测</dt>
+                <dd>
+                  {[
+                    photo.hasGpsMetadata ? '含 GPS（导出时移除）' : null,
+                    photo.isHdrSuspected ? '疑似 HDR' : null,
+                    photo.isLivePhotoSuspected ? '疑似实况照片' : null,
+                    photo.hasAlpha ? '含透明通道' : null,
+                  ]
+                    .filter(Boolean)
+                    .join(' · ') || '普通静态图像'}
+                </dd>
+              </div>
+            </dl>
+          </section>
+        </div>
+      )}
+
+      {/* Uncommitted Crop Draft Guard Dialog (tool switch / preview) */}
+      {pendingCropNav && (
+        <div
+          className="pm-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="构图尚未应用"
+          data-testid="crop-guard-dialog"
+        >
+          <div className="pm-overlay-card pm-guard-card">
+            <h2 className="pm-overlay-title">构图尚未应用</h2>
+            <p className="pm-overlay-sub">
+              你有未确认的裁剪或角度调整，是否先应用这些修改？
+            </p>
+            <div className="pm-guard-actions">
+              <button
+                type="button"
+                className="pm-cta-pill pm-cta-pill--lg"
+                onClick={handleCropGuardApply}
+                data-testid="btn-crop-guard-apply"
+              >
+                应用构图
+              </button>
+              <button
+                type="button"
+                className="pm-btn-secondary"
+                onClick={handleCropGuardDiscard}
+                data-testid="btn-crop-guard-discard"
+              >
+                放弃修改
+              </button>
+              <button
+                type="button"
+                className="pm-btn-ghost"
+                onClick={() => setPendingCropNav(null)}
+                data-testid="btn-crop-guard-stay"
+              >
+                继续构图
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* PM-005 Unified Unsaved Edits / Crop Draft Protection Dialog on Photo Replace */}
+      {pendingReplaceAction && (
+        <div
+          className="pm-overlay"
+          role="dialog"
+          aria-modal="true"
+          aria-label="当前照片有未保存的修改"
+          data-testid="unsaved-replace-dialog"
+        >
+          <div className="pm-overlay-card pm-guard-card">
+            <h2 className="pm-overlay-title">当前照片有未保存的修改</h2>
+            <p className="pm-overlay-sub">
+              {draftHasChanges
+                ? '包含尚未确认的裁剪或拉直调整，更换照片将清空本次编辑记录（原图文件不受影响）。'
+                : '更换照片将清空本次未另存的编辑记录（原图文件不受影响）。'}
+            </p>
+            <div className="pm-guard-actions">
+              <button
+                type="button"
+                className="pm-cta-pill pm-cta-pill--lg"
+                onClick={() => setPendingReplaceAction(null)}
+                data-testid="btn-unsaved-stay"
+              >
+                留在当前照片
+              </button>
+              <button
+                type="button"
+                className="pm-btn-secondary"
+                onClick={handleUnsavedSaveThenReplace}
+                data-testid="btn-unsaved-save-then-replace"
+              >
+                另存后更换
+              </button>
+              <button
+                type="button"
+                className="pm-btn-ghost"
+                onClick={handleUnsavedDiscardAndReplace}
+                data-testid="btn-unsaved-discard"
+              >
+                放弃并更换
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
       {/* Loading overlay */}
       {isLoading && (
         <div
@@ -1082,7 +2444,7 @@ export function App() {
         </div>
       )}
 
-      {/* Exporting overlay */}
+      {/* Exporting overlay (PM-004: honest phase distinction, cancel only during local encoding) */}
       {isExporting && (
         <div
           className="pm-overlay"
@@ -1093,20 +2455,29 @@ export function App() {
         >
           <div className="pm-overlay-card">
             <div className="pm-spinner" />
-            <h2 className="pm-overlay-title">正在另存副本</h2>
+            <h2 className="pm-overlay-title">
+              {exportPhase === 'delivering' ? '等待系统保存' : '正在另存副本'}
+            </h2>
             <p className="pm-overlay-sub">{exportStageText}</p>
-            <button
-              type="button"
-              className="pm-btn-secondary"
-              onClick={handleCancelExport}
-              data-testid="btn-cancel-export"
-            >
-              取消
-            </button>
+            {exportPhase === 'encoding' ? (
+              <button
+                type="button"
+                className="pm-btn-secondary"
+                onClick={handleCancelExport}
+                data-testid="btn-cancel-export"
+              >
+                取消编码
+              </button>
+            ) : (
+              <p className="pm-overlay-hint" data-testid="export-os-delivery-hint">
+                已交给系统处理，请在系统弹窗中确认或取消；期间请勿切换照片。
+              </p>
+            )}
           </div>
         </div>
       )}
     </div>
   );
 }
+
 export default App;

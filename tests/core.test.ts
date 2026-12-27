@@ -21,6 +21,32 @@ import {
   orientationSwapsAxes,
 } from '../src/core/orientation';
 import { buildConversionNotices } from '../src/core/exportNotices';
+import {
+  computeCropPixelBounds,
+  computeSafeFrameMetrics,
+  computeSafeInscribedScale,
+  fitMaxCropForAspect,
+  moveCropRect,
+  resizeCropFromCorner,
+  rotateCropRect90,
+} from '../src/core/geometry';
+import { computeFrameInsets } from '../src/core/frames';
+import {
+  applyColorGradingToBuffer,
+  getFilterDefinition,
+  isColorStageIdentity,
+} from '../src/core/filters';
+import { isSameNormalizedFilename } from '../src/core/save';
+import {
+  commitRecipeChange,
+  commitTransientDrag,
+  createRecipeHistory,
+  isRecipeModified,
+  redoRecipeHistory,
+  replaceRecipeTransient,
+  resetRecipeInHistory,
+  undoRecipeHistory,
+} from '../src/core/history';
 import { createDefaultRecipe, type SourcePhoto } from '../src/types/photo';
 
 const SAMPLES_DIR = resolve(process.cwd(), 'test-samples');
@@ -110,18 +136,305 @@ describe('orientation & output dimensions', () => {
 
   it('preserves full source dimensions by default and scales cleanly only when maxLongEdge is explicitly provided', () => {
     const recipe = createDefaultRecipe();
-    expect(computeOutputDimensions(4000, 3000, recipe)).toEqual({
-      width: 4000,
-      height: 3000,
-      downscaled: false,
-    });
-    expect(computeOutputDimensions(6000, 4500, recipe, 4096)).toEqual({
-      width: 4096,
-      height: 3072,
-      downscaled: true,
-    });
+    const fullPlan = computeOutputDimensions(4000, 3000, recipe);
+    expect(fullPlan.width).toBe(4000);
+    expect(fullPlan.height).toBe(3000);
+    expect(fullPlan.downscaled).toBe(false);
+
+    const downPlan = computeOutputDimensions(6000, 4500, recipe, 4096);
+    expect(downPlan.width).toBe(4096);
+    expect(downPlan.height).toBe(3072);
+    expect(downPlan.downscaled).toBe(true);
+
     expect(suggestFallbackLongEdge(6000, 4500)).toBe(4096);
     expect(suggestFallbackLongEdge(4000, 3000)).toBe(3000);
+    // PM-008: small images always get strictly smaller edge or undefined
+    expect(suggestFallbackLongEdge(800, 600)).toBe(600);
+    expect(suggestFallbackLongEdge(640, 480)).toBeUndefined();
+    expect(suggestFallbackLongEdge(500, 400)).toBeUndefined();
+  });
+});
+
+describe('PM-003 filename protection & filter thumbnail consistency', () => {
+  it('matches normalized filenames case-insensitively to guard against overwriting source', () => {
+    expect(isSameNormalizedFilename('IMG_1234.JPG', 'img_1234.jpg')).toBe(true);
+    expect(isSameNormalizedFilename(' s1_landscape.jpg ', 's1_landscape.jpg')).toBe(true);
+    expect(
+      isSameNormalizedFilename('s1_landscape_PhotoMagic_001.jpg', 's1_landscape.jpg'),
+    ).toBe(false);
+    expect(isSameNormalizedFilename('', 's1_landscape.jpg')).toBe(false);
+  });
+
+  it('aligns filter defaultIntensity with thumbnail preview intensity', () => {
+    expect(getFilterDefinition('original').defaultIntensity).toBe(0);
+    expect(getFilterDefinition('clear').defaultIntensity).toBe(75);
+    expect(getFilterDefinition('apricot').defaultIntensity).toBe(75);
+    expect(getFilterDefinition('silver').defaultIntensity).toBe(100);
+  });
+});
+
+describe('M2 geometry: crop, 90° rotation, and straighten safe bounds (T09)', () => {
+  it('computes exact 3000x3000 centered 1:1 crop (x=500..3500, y=0..3000) on 4000x3000 per ENGINEERING.md', () => {
+    const crop = fitMaxCropForAspect(4000, 3000, 1);
+    expect(crop.left).toBeCloseTo(0.125, 6);
+    expect(crop.top).toBeCloseTo(0, 6);
+    expect(crop.width).toBeCloseTo(0.75, 6);
+    expect(crop.height).toBeCloseTo(1, 6);
+
+    const bounds = computeCropPixelBounds(4000, 3000, crop);
+    expect(bounds).toEqual({
+      x0: 500,
+      y0: 0,
+      x1: 3500,
+      y1: 3000,
+      width: 3000,
+      height: 3000,
+    });
+  });
+
+  it('guarantees zero empty corners when straightening any angle up to +/-45°', () => {
+    for (const deg of [-45, -15, -3.5, 0, 2.5, 12, 45]) {
+      const safe = computeSafeFrameMetrics(4000, 3000, 0, deg);
+      const rad = (Math.abs(deg) * Math.PI) / 180;
+      const cos = Math.cos(rad);
+      const sin = Math.sin(rad);
+      const hw = safe.safePxWidth / 2;
+      const hh = safe.safePxHeight / 2;
+      // Rotate safe corners back into source frame and verify strictly within [-2000, 2000] x [-1500, 1500]
+      expect(hw * cos + hh * sin).toBeLessThanOrEqual(2000 + 1e-4);
+      expect(hw * sin + hh * cos).toBeLessThanOrEqual(1500 + 1e-4);
+    }
+    expect(computeSafeInscribedScale(4000, 3000, 0)).toBe(1);
+    expect(computeSafeInscribedScale(4000, 3000, 10)).toBeLessThan(0.95);
+  });
+
+  it('remaps crop rectangles accurately under 90° CW/CCW rotation, move, and locked-ratio resize', () => {
+    const topLeftQuad = { left: 0, top: 0, width: 0.5, height: 0.5 };
+    const cw = rotateCropRect90(topLeftQuad, 1);
+    expect(cw).toEqual({ left: 0.5, top: 0, width: 0.5, height: 0.5 });
+    const back = rotateCropRect90(cw, -1);
+    expect(back).toEqual(topLeftQuad);
+
+    const moved = moveCropRect({ left: 0.125, top: 0, width: 0.75, height: 1 }, -0.5, 0.2);
+    expect(moved.left).toBe(0);
+    expect(moved.top).toBe(0);
+    expect(moved.width).toBe(0.75);
+
+    // Locked 1:1 resize from bottom-right keeps pixel aspect = 1.0 on 4000x3000 image
+    const resized = resizeCropFromCorner(
+      { left: 0.125, top: 0, width: 0.75, height: 1 },
+      'br',
+      -0.25,
+      -0.25,
+      4000 / 3000,
+      1,
+    );
+    const pxW = resized.width * 4000;
+    const pxH = resized.height * 3000;
+    expect(pxW / pxH).toBeCloseTo(1, 4);
+    expect(resized.left).toBeCloseTo(0.125, 5);
+    expect(resized.top).toBeCloseTo(0, 5);
+  });
+});
+
+describe('M2 frames: outward expansion pixel arithmetic (T12)', () => {
+  it('computes exact 3360x3360 for 6% white/black and 3360x3684 for 6% polaroid on 3000x3000', () => {
+    const white = computeFrameInsets(3000, 3000, 'white', 6);
+    expect(white.totalWidth).toBe(3360);
+    expect(white.totalHeight).toBe(3360);
+    expect(white.fillColor).toBe('#FFFFFF');
+
+    const black = computeFrameInsets(3000, 3000, 'black', 6);
+    expect(black.totalWidth).toBe(3360);
+    expect(black.totalHeight).toBe(3360);
+    expect(black.fillColor).toBe('#000000');
+
+    const polaroid = computeFrameInsets(3000, 3000, 'polaroid', 6);
+    expect(polaroid.top).toBe(180);
+    expect(polaroid.left).toBe(180);
+    expect(polaroid.right).toBe(180);
+    expect(polaroid.bottom).toBe(504);
+    expect(polaroid.totalWidth).toBe(3360);
+    expect(polaroid.totalHeight).toBe(3684);
+
+    const none = computeFrameInsets(3000, 3000, 'none', 6);
+    expect(none.totalWidth).toBe(3000);
+    expect(none.totalHeight).toBe(3000);
+  });
+
+  it('integrates crop + outward frame cleanly in computeOutputDimensions', () => {
+    const recipe = createDefaultRecipe();
+    recipe.crop = fitMaxCropForAspect(4000, 3000, 1);
+    recipe.frame = { type: 'polaroid', widthPct: 6 };
+    const plan = computeOutputDimensions(4000, 3000, recipe);
+    expect(plan.photoWidth).toBe(3000);
+    expect(plan.photoHeight).toBe(3000);
+    expect(plan.width).toBe(3360);
+    expect(plan.height).toBe(3684);
+  });
+});
+
+describe('M2 filters & adjustments (T10, T11)', () => {
+  const samplePixels = () =>
+    new Uint8ClampedArray([
+      80, 150, 225, 255, // sky blue
+      90, 145, 78, 255, // foliage green
+      225, 130, 72, 255, // warm sunset / orange fur
+      248, 248, 248, 255, // near-white cloud/fur
+      128, 128, 128, 255, // mid-gray
+      30, 30, 30, 255, // shadow
+    ]);
+
+  it('is an exact lossless identity when neutral or when filter intensity is 0%', () => {
+    const def = createDefaultRecipe();
+    expect(isColorStageIdentity(def)).toBe(true);
+
+    const zeroFilter = { ...createDefaultRecipe(), filterId: 'apricot', filterIntensity: 0 };
+    expect(isColorStageIdentity(zeroFilter)).toBe(true);
+
+    const buf = samplePixels();
+    const copy = new Uint8ClampedArray(buf);
+    applyColorGradingToBuffer(copy, zeroFilter);
+    expect(Array.from(copy)).toEqual(Array.from(buf));
+  });
+
+  it('interpolates continuously between 0%, 50%, and 100%, and produces distinct clear/apricot/silver looks', () => {
+    const run = (filterId: string, intensity: number) => {
+      const buf = samplePixels();
+      const recipe = { ...createDefaultRecipe(), filterId, filterIntensity: intensity };
+      applyColorGradingToBuffer(buf, recipe);
+      return buf;
+    };
+
+    const orig = samplePixels();
+    const clear50 = run('clear', 50);
+    const clear100 = run('clear', 100);
+    const apricot100 = run('apricot', 100);
+    const silver100 = run('silver', 100);
+
+    // 50% sits midway between 0% and 100% within rounding tolerance (<= 1)
+    for (let i = 0; i < orig.length; i += 4) {
+      for (let c = 0; c < 3; c++) {
+        const expectedMid = (orig[i + c] + clear100[i + c]) / 2;
+        expect(Math.abs(clear50[i + c] - expectedMid)).toBeLessThanOrEqual(1);
+      }
+    }
+
+    // Clear lifts mid-gray cleanly while staying neutral
+    expect(clear100[16]).toBeGreaterThan(orig[16]);
+    expect(clear100[16]).toBe(clear100[17]);
+    expect(clear100[17]).toBe(clear100[18]);
+
+    // Apricot warms mid-gray (R > B) without turning near-white strongly yellow
+    expect(apricot100[16]).toBeGreaterThan(apricot100[18]);
+    expect(apricot100[12] - apricot100[14]).toBeLessThanOrEqual(8);
+
+    // Three filters are meaningfully distinct from each other
+    expect(Array.from(clear100)).not.toEqual(Array.from(apricot100));
+    expect(Array.from(clear100)).not.toEqual(Array.from(silver100));
+    expect(Array.from(apricot100)).not.toEqual(Array.from(silver100));
+
+    // Silver at 100% is strictly neutral monochrome (R === G === B for every pixel), even with vibrance +50
+    const silverVibBuf = samplePixels();
+    const silverVibRecipe = createDefaultRecipe();
+    silverVibRecipe.filterId = 'silver';
+    silverVibRecipe.filterIntensity = 100;
+    silverVibRecipe.adjustments.vibrance = 50;
+    applyColorGradingToBuffer(silverVibBuf, silverVibRecipe);
+    for (let i = 0; i < silver100.length; i += 4) {
+      expect(silver100[i]).toBe(silver100[i + 1]);
+      expect(silver100[i + 1]).toBe(silver100[i + 2]);
+      expect(silverVibBuf[i]).toBe(silverVibBuf[i + 1]);
+      expect(silverVibBuf[i + 1]).toBe(silverVibBuf[i + 2]);
+    }
+  });
+
+  it('applies brightness, temperature, and vibrance monotonically in expected directions', () => {
+    const mid = () => new Uint8ClampedArray([120, 130, 150, 255]);
+
+    const brightPlus = mid();
+    const rBright = createDefaultRecipe();
+    rBright.adjustments.brightness = 40;
+    applyColorGradingToBuffer(brightPlus, rBright);
+    expect(brightPlus[0]).toBeGreaterThan(120);
+
+    const brightMinus = mid();
+    rBright.adjustments.brightness = -40;
+    applyColorGradingToBuffer(brightMinus, rBright);
+    expect(brightMinus[0]).toBeLessThan(120);
+
+    const warm = mid();
+    const rTemp = createDefaultRecipe();
+    rTemp.adjustments.temperature = 40;
+    applyColorGradingToBuffer(warm, rTemp);
+    expect(warm[0] - warm[2]).toBeGreaterThan(120 - 150);
+
+    const cool = mid();
+    rTemp.adjustments.temperature = -40;
+    applyColorGradingToBuffer(cool, rTemp);
+    expect(cool[2] - cool[0]).toBeGreaterThan(150 - 120);
+
+    const vibPlus = mid();
+    const rVib = createDefaultRecipe();
+    rVib.adjustments.vibrance = 50;
+    applyColorGradingToBuffer(vibPlus, rVib);
+    expect(vibPlus[2] - vibPlus[0]).toBeGreaterThan(150 - 120);
+
+    const vibMinus = mid();
+    rVib.adjustments.vibrance = -50;
+    applyColorGradingToBuffer(vibMinus, rVib);
+    expect(vibMinus[2] - vibMinus[0]).toBeLessThan(150 - 120);
+  });
+});
+
+describe('M2 recipe history: undo, redo, continuous drag collapse, and undoable reset (T08)', () => {
+  it('collapses continuous drag into one undo step, clears redo on new edit, and supports undoable reset', () => {
+    let h = createRecipeHistory();
+    expect(isRecipeModified(h.present)).toBe(false);
+
+    // Step 1: Select filter
+    h = commitRecipeChange(h, {
+      ...h.present,
+      filterId: 'clear',
+      filterIntensity: 75,
+    });
+    expect(h.past.length).toBe(1);
+
+    // Step 2: Simulate continuous slider drag across 5 intermediate values -> single commit
+    const beforeDrag = h.present;
+    for (const val of [10, 20, 30, 35, 42]) {
+      h = replaceRecipeTransient(h, {
+        ...h.present,
+        adjustments: { ...h.present.adjustments, brightness: val },
+      });
+    }
+    h = commitTransientDrag(h, beforeDrag, h.present);
+    expect(h.past.length).toBe(2);
+    expect(h.present.adjustments.brightness).toBe(42);
+
+    // Undo reverts entire drag in one step
+    h = undoRecipeHistory(h);
+    expect(h.present.adjustments.brightness).toBe(0);
+    expect(h.future.length).toBe(1);
+
+    // Redo restores 42
+    h = redoRecipeHistory(h);
+    expect(h.present.adjustments.brightness).toBe(42);
+
+    // Undo then make a new edit -> future cleared
+    h = undoRecipeHistory(h);
+    h = commitRecipeChange(h, {
+      ...h.present,
+      frame: { type: 'white', widthPct: 8 },
+    });
+    expect(h.future.length).toBe(0);
+
+    // Reset is undoable
+    h = resetRecipeInHistory(h);
+    expect(isRecipeModified(h.present)).toBe(false);
+    h = undoRecipeHistory(h);
+    expect(h.present.filterId).toBe('clear');
+    expect(h.present.frame.type).toBe('white');
   });
 });
 

@@ -1,7 +1,7 @@
 {
   "name": "photomagic",
   "private": true,
-  "version": "0.1.0-m1",
+  "version": "0.2.1-m2",
   "type": "module",
   "scripts": {
     "dev": "vite --host",
@@ -10,7 +10,10 @@
     "preview": "vite preview --host",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "node scripts/e2e-m1.mjs"
+    "test:e2e:m1": "node scripts/e2e-m1.mjs",
+    "test:e2e:m2": "node scripts/e2e-m2.mjs",
+    "test:e2e:audit": "node scripts/e2e-audit-fixes.mjs",
+    "test:e2e": "node scripts/e2e-m1.mjs && node scripts/e2e-m2.mjs && node scripts/e2e-audit-fixes.mjs"
   },
   "dependencies": {
     "libheif-js": "1.23.7",

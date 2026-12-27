@@ -1,0 +1,369 @@
+{
+  "browser": "160.0.8195.45",
+  "landscapeHEIC": {
+    "dims": "1600 × 1200",
+    "tl": [
+      225,
+      45,
+      46,
+      255
+    ],
+    "info": "照片信息\n关闭\n文件名\nlandscape.heic\n导入入口\n从文件选取入口\n实测格式 / 声明 MIME\nHEIC / (未提供)\n解码路径与耗时\n本地 libheif WASM 解码 · 215 ms\n正向像素尺寸\n1600 × 1200 px\n方向与文件大小\nEXIF 1 · 78.2 KB\n色彩配置\nsRGB\n附加标记检测\n普通静态图像",
+    "out": "landscape_PhotoMagic_001.jpg"
+  },
+  "portraitHEIC": {
+    "dims": "1200 × 1600",
+    "tl": [
+      225,
+      45,
+      46,
+      255
+    ],
+    "info": "照片信息\n关闭\n文件名\nportrait.heic\n导入入口\n从文件选取入口\n实测格式 / 声明 MIME\nHEIC / (未提供)\n解码路径与耗时\n本地 libheif WASM 解码 · 196 ms\n正向像素尺寸\n1200 × 1600 px\n方向与文件大小\nEXIF 1 · 79.0 KB\n色彩配置\nsRGB\n附加标记检测\n普通静态图像",
+    "out": "portrait_PhotoMagic_001.jpg"
+  },
+  "alpha-none": {
+    "start": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "jpeg": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "pngPreview": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "contextAlpha": false,
+    "out": "s6_transparent_PhotoMagic_001.png"
+  },
+  "alpha-white": {
+    "start": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "jpeg": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "pngPreview": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "contextAlpha": false,
+    "out": "s6_transparent_PhotoMagic_001.png"
+  },
+  "alpha-black": {
+    "start": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "jpeg": [
+      255,
+      255,
+      255,
+      255
+    ],
+    "pngPreview": [
+      0,
+      0,
+      0,
+      255
+    ],
+    "contextAlpha": false,
+    "out": "s6_transparent_PhotoMagic_001.png"
+  },
+  "overwrite": {
+    "simulatedWrite": 115283,
+    "text": "已将「s1_landscape.jpg」保存到你选择的本地目录，原照片未被修改。"
+  },
+  "dropDraft": {
+    "before": "取景 1200 × 1200 px",
+    "after": "1200 × 1600",
+    "guard": false,
+    "undo": false
+  },
+  "dropDuringSave": {
+    "current": "1200 × 1600",
+    "download": "s1_landscape_PhotoMagic_001.jpg",
+    "result": true,
+    "filename": "s1_landscape_PhotoMagic_001.jpg"
+  },
+  "cancelDuringDelivery": {
+    "saveReenabled": true,
+    "lateResult": true,
+    "message": "副本已写入所选位置"
+  },
+  "downgrade": {
+    "text": "生成副本失败\n\n浏览器未能完成图像编码，可能是分辨率或内存超出当前设备限制。\n\n1. 生成本地副本\n失败\n2. 交给系统保存\n未执行\n\n原照片与当前编辑状态已完整保留，未进行静默缩图。你可以尝试原尺寸重试，或主动选择降低尺寸后再导出：\n\n原尺寸重试\n降尺寸导出（800 × 600）\n返回成片预览"
+  },
+  "cat": {
+    "original": "0%",
+    "clear": "75%",
+    "apricot": "75%",
+    "silver": "75%",
+    "preview": {
+      "x": 33,
+      "y": 727.5625,
+      "width": 324,
+      "height": 48
+    }
+  },
+  "sizes": [
+    {
+      "width": 390,
+      "height": 844,
+      "canvas": [
+        18,
+        153,
+        354,
+        266
+      ],
+      "dock": [
+        285,
+        773,
+        84,
+        53
+      ],
+      "apply": [
+        320,
+        671,
+        54,
+        38
+      ],
+      "ratio": [
+        387,
+        597,
+        66,
+        60
+      ],
+      "corner": [
+        -3,
+        132,
+        44,
+        44
+      ],
+      "save": [
+        33,
+        773,
+        324,
+        48
+      ]
+    },
+    {
+      "width": 375,
+      "height": 667,
+      "canvas": [
+        18,
+        70,
+        339,
+        254
+      ],
+      "dock": [
+        273,
+        596,
+        80,
+        53
+      ],
+      "apply": [
+        305,
+        494,
+        54,
+        38
+      ],
+      "ratio": [
+        387,
+        420,
+        66,
+        60
+      ],
+      "corner": [
+        -3,
+        49,
+        44,
+        44
+      ],
+      "save": [
+        33,
+        751,
+        309,
+        48
+      ]
+    },
+    {
+      "width": 320,
+      "height": 568,
+      "canvas": [
+        55,
+        64,
+        211,
+        158
+      ],
+      "dock": [
+        234,
+        534,
+        68,
+        53
+      ],
+      "apply": [
+        74,
+        432,
+        54,
+        38
+      ],
+      "ratio": [
+        383,
+        312,
+        66,
+        60
+      ],
+      "corner": [
+        34,
+        43,
+        44,
+        44
+      ],
+      "save": [
+        29,
+        733,
+        262,
+        48
+      ]
+    },
+    {
+      "width": 844,
+      "height": 390,
+      "canvas": [
+        103,
+        91,
+        253,
+        190
+      ],
+      "dock": [
+        730,
+        307,
+        76,
+        53
+      ],
+      "apply": [
+        547,
+        205,
+        54,
+        38
+      ],
+      "ratio": [
+        856,
+        85,
+        66,
+        60
+      ],
+      "corner": [
+        82,
+        70,
+        44,
+        44
+      ],
+      "save": [
+        498,
+        491,
+        313,
+        48
+      ]
+    },
+    {
+      "width": 768,
+      "height": 375,
+      "canvas": [
+        59,
+        64,
+        333,
+        250
+      ],
+      "dock": [
+        677,
+        304,
+        69,
+        53
+      ],
+      "apply": [
+        514,
+        180,
+        54,
+        38
+      ],
+      "ratio": [
+        823,
+        60,
+        66,
+        60
+      ],
+      "corner": [
+        38,
+        43,
+        44,
+        44
+      ],
+      "save": [
+        33,
+        594,
+        702,
+        48
+      ]
+    },
+    {
+      "width": 1280,
+      "height": 800,
+      "canvas": [
+        102,
+        168,
+        580,
+        435
+      ],
+      "dock": [
+        1054,
+        706,
+        104,
+        53
+      ],
+      "apply": [
+        1109,
+        159,
+        54,
+        38
+      ],
+      "ratio": [
+        1096,
+        85,
+        66,
+        60
+      ],
+      "corner": [
+        81,
+        147,
+        44,
+        44
+      ],
+      "save": [
+        732,
+        475,
+        431,
+        48
+      ]
+    }
+  ]
+}
